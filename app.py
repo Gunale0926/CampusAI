@@ -7,12 +7,11 @@ import gradio as gr
 
 from rag.system import RAGSystem
 
-# Initialize the RAG system
 rag_system = RAGSystem()
 
 
 def get_current_documents():
-    docs = rag_system.get_documents()  # This returns a list of dictionaries
+    docs = rag_system.get_documents()
     return [
         [doc["name"], doc["type"], doc["id"], doc["chunks"], doc["added_at"]]
         for doc in docs
@@ -59,7 +58,7 @@ def remove_document(event: gr.SelectData):
         if 0 <= event.index[0] < len(docs):  # event.index[0] gives the row index
             doc_id = docs[event.index[0]][2]  # ID is in the third column
             rag_system.remove_document(doc_id)
-            return get_current_documents(), f"Successfully removed document"
+            return get_current_documents(), "Successfully removed document"
         else:
             return get_current_documents(), "Invalid selection"
     except Exception as e:
@@ -107,7 +106,7 @@ with gr.Blocks() as demo:
         with gr.Column(scale=2):
             gr.Markdown("## Chat")
 
-            chatbot = gr.Chatbot(height=400)
+            chatbot = gr.Chatbot(type="messages", height=400)
             user_id = gr.Textbox(visible=False)
 
             with gr.Row():
