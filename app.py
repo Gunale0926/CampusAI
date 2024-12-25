@@ -1,185 +1,211 @@
 import gradio as gr
+import uuid
+import tempfile
+import shutil
+from pathlib import Path
+
 from rag.system import RAGSystem
-import os
-from typing import List
 
 # Initialize the RAG system
-rag = RAGSystem()
+rag_system = RAGSystem()
 
-def add_files(files) -> dict:
-    """Add files to the RAG system."""
-    file_paths = [file.name for file in files]
-    try:
-        rag.add_documents(file_paths)
-        return {
-            status_box: f"Successfully added {len(files)} documents to the system.",
-            file_list: get_file_list(),
-            file_input: None,  # Clear the file input
-            selected_file: None  # Clear the selected file
-        }
-    except Exception as e:
-        return {
-            status_box: f"Error adding documents: {str(e)}",
-            file_list: get_file_list(),
-            file_input: None,
-            selected_file: None
-        }
+def get_current_documents():
+    docs = rag_system.get_documents()  # This returns a list of dictionaries
+    return [[doc['name'], doc['type'], doc['id'], doc['chunks'], doc['added_at']] 
+            for doc in docs]
 
-def get_file_list() -> List[List[str]]:
-    """Get list of files for the dataframe."""
-    documents = rag.get_document_list()
-    return [[doc['filename'], doc['chunks'], doc['added_at']] for doc in documents]
-
-def refresh_file_list():
-    """Refresh the file list display."""
-    try:
-        files = get_file_list()
-        return {
-            file_list: files,
-            status_box: "Document list refreshed.",
-            file_input: None,  # Clear the file input
-            selected_file: None  # Clear the selected file
-        }
-    except Exception as e:
-        return {
-            status_box: f"Error refreshing the list: {str(e)}",
-            file_list: [],  # Show empty list on error
-            file_input: None,
-            selected_file: None
-        }
-
-def delete_file(filename: str):
-    """Delete a specific file from the system."""
-    try:
-        rag.delete_document(filename)
-        return {
-            status_box: f"Successfully deleted {filename}",
-            file_list: get_file_list(),
-            file_input: None,
-            selected_file: None
-        }
-    except Exception as e:
-        return {
-            status_box: f"Error deleting {filename}: {str(e)}",
-            file_list: get_file_list(),
-            file_input: None,
-            selected_file: None
-        }
-
-def query_system(question):
-    """Query the RAG system."""
-    try:
-        response = rag.query(question)
-        answer = response["answer"]
-        sources = "\n\nSources:\n"
-        for doc in response["source_documents"]:
-            filename = os.path.basename(doc.metadata.get('source', 'Unknown source'))
-            page_num = doc.metadata.get('page', '')
-            sources += f"- {filename} (page {page_num})\n" if page_num else f"- {filename}\n"
-        return answer + sources
-    except ValueError as e:
-        return str(e)
-    except Exception as e:
-        return f"Error querying the system: {str(e)}"
-
-def clear_system():
-    """Clear all documents from the system."""
-    try:
-        rag.clear_vector_store()
-        return {
-            status_box: "Successfully cleared all documents from the system.",
-            file_list: get_file_list(),
-            file_input: None,
-            selected_file: None
-        }
-    except Exception as e:
-        return {
-            status_box: f"Error clearing the system: {str(e)}",
-            file_list: get_file_list(),
-            file_input: None,
-            selected_file: None
-        }
-
-# Create the Gradio interface
-with gr.Blocks(title="RAG Document Management System") as demo:
-    gr.Markdown("# RAG Document Management System")
+def add_document(file, doc_type):
+    if not file:
+        return get_current_documents(), "Please select a file to upload"
     
-    # Global status box for all operations
-    status_box = gr.Textbox(label="Status", interactive=False)
+    temp_dir = tempfile.mkdtemp()
+    temp_path = None
     
-    with gr.Tab("Document Management"):
-        with gr.Row():
-            # Left column for adding files
-            with gr.Column():
-                gr.Markdown("### Add New Documents")
-                file_input = gr.File(
-                    file_count="multiple",
-                    label="Upload Documents"
-                )
-                add_button = gr.Button("Add to RAG System")
+    try:
+        # Handle uploaded file
+        if isinstance(file, str):
+            # File is already a path
+            file_path = file
+            file_name = Path(file).name
+        else:
+            # Create temp file from upload
+            temp_path = Path(temp_dir) / Path(file.name).name
+            shutil.copy2(file.name, temp_path)
+            file_path = str(temp_path)
+            file_name = file.name
+        
+        rag_system.add_document(file_path, doc_type)
+        return get_current_documents(), f"Successfully added {file_name}"
+    
+    except Exception as e:
+        return get_current_documents(), f"Error adding document: {str(e)}"
+    
+    finally:
+        # Cleanup
+        if temp_path:
+            temp_path.unlink(missing_ok=True)
+        Path(temp_dir).rmdir()
+
+def remove_document(event: gr.SelectData):
+    try:
+        # Get the selected row data
+        docs = get_current_documents()
+        if 0 <= event.index[0] < len(docs):  # event.index[0] gives the row index
+            doc_id = docs[event.index[0]][2]  # ID is in the third column
+            rag_system.remove_document(doc_id)
+            return get_current_documents(), f"Successfully removed document"
+        else:
+            return get_current_documents(), "Invalid selection"
+    except Exception as e:
+        return get_current_documents(), f"Error removing document: {str(e)}"
+
+def chat(message, history, user_id, temperature, top_p, top_k):
+    if not user_id:
+        user_id = str(uuid.uuid4())
+    
+    sampling_params = {
+        "temperature": temperature,
+        "top_p": top_p,
+        "top_k": top_k
+    }
+    
+    response = rag_system.chat(user_id, message, sampling_params)
+    
+    # Format sources
+    sources = "\n\nSources:\n" + "\n".join([
+        f"- {doc.metadata.get('source', 'Unknown source')}"
+        for doc in response['source_documents']
+    ])
+    
+    full_response = response['answer'] + sources
+    history.append((message, full_response))
+    return "", history, user_id
+
+with gr.Blocks(theme=gr.themes.Soft()) as demo:
+    gr.Markdown("# RAG-based Chat Application")
+    
+    with gr.Row():
+        # Chat Section
+        with gr.Column(scale=2):
+            gr.Markdown("## Chat")
             
-            # Right column for file list and management
-            with gr.Column():
-                gr.Markdown("### Managed Documents")
-                with gr.Row():
-                    refresh_button = gr.Button("🔄 Refresh", size="sm")
-                file_list = gr.Dataframe(
-                    headers=["Filename", "Chunks", "Added At"],
-                    interactive=False,
-                    wrap=True
-                )
-                with gr.Row():
-                    delete_button = gr.Button("Delete Selected", variant="stop")
-                    clear_button = gr.Button("Clear All Documents", variant="stop")
-        
-        # Hidden textbox for selected filename
-        selected_file = gr.Textbox(visible=False)  # Store selected filename
-        
-        # Setup event handlers for document management
-        add_button.click(
-            add_files,
-            inputs=[file_input],
-            outputs=[status_box, file_list, file_input, selected_file]
-        )
-        
-        refresh_button.click(
-            refresh_file_list,
-            outputs=[file_list, status_box, file_input, selected_file]
-        )
-        
-        # Update selected file when clicking on dataframe
-        def handle_selection(evt: gr.SelectData):
-            return evt.value[0] if evt and hasattr(evt, 'value') else None
+            chatbot = gr.Chatbot(height=400)
+            user_id = gr.Textbox(visible=False)
             
-        file_list.select(
-            handle_selection,
-            None,
-            selected_file
-        )
+            with gr.Row():
+                msg = gr.Textbox(
+                    show_label=False,
+                    placeholder="Enter your message...",
+                    scale=4
+                )
+                send = gr.Button("Send", scale=1)
+            
+            with gr.Accordion("Advanced Settings", open=False):
+                with gr.Tab("LLM Parameters"):
+                    temperature = gr.Slider(
+                        minimum=0.0,
+                        maximum=2.0,
+                        value=0.7,
+                        step=0.1,
+                        label="Temperature"
+                    )
+                    top_p = gr.Slider(
+                        minimum=0.0,
+                        maximum=1.0,
+                        value=0.9,
+                        step=0.1,
+                        label="Top P"
+                    )
+                    top_k = gr.Slider(
+                        minimum=1,
+                        maximum=100,
+                        value=40,
+                        step=1,
+                        label="Top K"
+                    )
+                
+                with gr.Tab("Retrieval Parameters"):
+                    retrieval_k = gr.Slider(
+                        minimum=1,
+                        maximum=10,
+                        value=5,
+                        step=1,
+                        label="Number of Retrieved Documents"
+                    )
+                    mmr_lambda = gr.Slider(
+                        minimum=0.0,
+                        maximum=1.0,
+                        value=0.7,
+                        step=0.1,
+                        label="MMR Diversity (λ)"
+                    )
+                    fetch_k = gr.Slider(
+                        minimum=10,
+                        maximum=50,
+                        value=20,
+                        step=5,
+                        label="Initial Fetch Size"
+                    )
         
-        delete_button.click(
-            delete_file,
-            inputs=[selected_file],
-            outputs=[status_box, file_list, file_input, selected_file]
-        )
-        
-        clear_button.click(
-            clear_system,
-            outputs=[status_box, file_list, file_input, selected_file]
-        )
-        
-    with gr.Tab("Query System"):
-        question_input = gr.Textbox(
-            label="Your Question",
-            placeholder="Ask a question about your documents..."
-        )
-        query_button = gr.Button("Ask")
-        query_output = gr.Textbox(label="Answer", lines=10)
-        query_button.click(
-            query_system,
-            inputs=[question_input],
-            outputs=[query_output]
-        )
+        # Document Management Section
+        with gr.Column(scale=1):
+            gr.Markdown("## Document Management")
+            
+            docs_table = gr.Dataframe(
+                headers=["Name", "Type", "ID", "Chunks", "Added At"],
+                interactive=False,
+                wrap=True,
+                value=get_current_documents
+            )
+            
+            status_msg = gr.Textbox(
+                label="Status",
+                interactive=False
+            )
+            
+            with gr.Tab("Add PDF"):
+                pdf_upload = gr.File(
+                    label="Upload PDF",
+                    file_types=[".pdf"]
+                )
+                add_pdf_btn = gr.Button("Add PDF")
+                
+            with gr.Tab("Add Text"):
+                text_upload = gr.File(
+                    label="Upload Text",
+                    file_types=[".txt"]
+                )
+                add_text_btn = gr.Button("Add Text")
+
+    # Event handlers
+    send.click(
+        chat,
+        inputs=[msg, chatbot, user_id, temperature, top_p, top_k],
+        outputs=[msg, chatbot, user_id]
+    )
+    msg.submit(
+        chat,
+        inputs=[msg, chatbot, user_id, temperature, top_p, top_k],
+        outputs=[msg, chatbot, user_id]
+    )
+    
+    add_pdf_btn.click(
+        add_document,
+        inputs=[pdf_upload, gr.Textbox(value="pdf", visible=False)],
+        outputs=[docs_table, status_msg]
+    )
+    
+    add_text_btn.click(
+        add_document,
+        inputs=[text_upload, gr.Textbox(value="text", visible=False)],
+        outputs=[docs_table, status_msg]
+    )
+    
+    docs_table.select(
+        remove_document,
+        None,
+        [docs_table, status_msg]
+    )
 
 if __name__ == "__main__":
     demo.launch()
