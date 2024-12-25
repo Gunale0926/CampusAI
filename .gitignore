@@ -3,3 +3,5 @@
 .Trashes
 __pycache__/
 data/
+.venv/
+.idea/
