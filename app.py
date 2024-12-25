@@ -59,7 +59,7 @@ def remove_document(event: gr.SelectData):
     except Exception as e:
         return get_current_documents(), f"Error removing document: {str(e)}"
 
-def chat(message, history, user_id, temperature, top_p, top_k):
+def chat(message, history, user_id, temperature, top_p, top_k, retrieval_k, mmr_lambda, fetch_k):
     if not user_id:
         user_id = str(uuid.uuid4())
     
@@ -68,8 +68,14 @@ def chat(message, history, user_id, temperature, top_p, top_k):
         "top_p": top_p,
         "top_k": top_k
     }
+
+    retrieval_params = {
+        "k": retrieval_k,
+        "fetch_k": fetch_k,
+        "mmr_lambda": mmr_lambda
+    }
     
-    response = rag_system.chat(user_id, message, sampling_params)
+    response = rag_system.chat(user_id, message, sampling_params, retrieval_params)
     
     # Format sources
     sources = "\n\nSources:\n" + "\n".join([
@@ -81,7 +87,7 @@ def chat(message, history, user_id, temperature, top_p, top_k):
     history.append((message, full_response))
     return "", history, user_id
 
-with gr.Blocks(theme=gr.themes.Soft()) as demo:
+with gr.Blocks() as demo:
     gr.Markdown("# RAG-based Chat Application")
     
     with gr.Row():
@@ -105,21 +111,21 @@ with gr.Blocks(theme=gr.themes.Soft()) as demo:
                     temperature = gr.Slider(
                         minimum=0.0,
                         maximum=2.0,
-                        value=0.7,
+                        value=0.3,
                         step=0.1,
                         label="Temperature"
                     )
                     top_p = gr.Slider(
                         minimum=0.0,
                         maximum=1.0,
-                        value=0.9,
+                        value=0.2,
                         step=0.1,
                         label="Top P"
                     )
                     top_k = gr.Slider(
                         minimum=1,
                         maximum=100,
-                        value=40,
+                        value=20,
                         step=1,
                         label="Top K"
                     )
@@ -127,7 +133,7 @@ with gr.Blocks(theme=gr.themes.Soft()) as demo:
                 with gr.Tab("Retrieval Parameters"):
                     retrieval_k = gr.Slider(
                         minimum=1,
-                        maximum=10,
+                        maximum=20,
                         value=5,
                         step=1,
                         label="Number of Retrieved Documents"
@@ -179,16 +185,25 @@ with gr.Blocks(theme=gr.themes.Soft()) as demo:
 
     # Event handlers
     send.click(
-        chat,
-        inputs=[msg, chatbot, user_id, temperature, top_p, top_k],
-        outputs=[msg, chatbot, user_id]
+    chat,
+    inputs=[
+        msg, chatbot, user_id, 
+        temperature, top_p, top_k,
+        retrieval_k, mmr_lambda, fetch_k
+    ],
+    outputs=[msg, chatbot, user_id]
     )
+
     msg.submit(
-        chat,
-        inputs=[msg, chatbot, user_id, temperature, top_p, top_k],
-        outputs=[msg, chatbot, user_id]
+    chat,
+    inputs=[
+        msg, chatbot, user_id, 
+        temperature, top_p, top_k,
+        retrieval_k, mmr_lambda, fetch_k
+    ],
+    outputs=[msg, chatbot, user_id]
     )
-    
+
     add_pdf_btn.click(
         add_document,
         inputs=[pdf_upload, gr.Textbox(value="pdf", visible=False)],

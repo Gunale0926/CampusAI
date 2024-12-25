@@ -11,13 +11,12 @@ import time
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain.document_loaders import TextLoader
 from langchain_community.document_loaders import PyPDFLoader
-from langchain.embeddings import HuggingFaceEmbeddings
-from langchain.vectorstores import FAISS
-from langchain_community.chat_models import ChatOllama
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_community.vectorstores import FAISS
+from langchain_ollama import ChatOllama
 from langchain.chains import RetrievalQA, LLMChain
 from langchain.prompts import PromptTemplate
 from langchain.schema import Document
-from langchain.memory import ConversationBufferMemory
 
 @dataclass
 class DocumentInfo:
@@ -29,7 +28,7 @@ class DocumentInfo:
     added_at: str
 
 class DocumentProcessor:
-    def __init__(self, chunk_size: int = 1000, chunk_overlap: int = 200):
+    def __init__(self, chunk_size: int = 2000, chunk_overlap: int = 200):
         self.text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap,
@@ -48,10 +47,11 @@ class DocumentProcessor:
         # Split documents into chunks
         chunks = self.text_splitter.split_documents(documents)
         
+        file_name = Path(file_path).name
         # Enhance metadata for each chunk
         for i, chunk in enumerate(chunks):
             chunk.metadata.update({
-                'source': file_path,
+                'source': file_name,
                 'doc_id': doc_id,
                 'chunk_id': i,
                 'total_chunks': len(chunks)
@@ -63,10 +63,10 @@ class RAGSystem:
     def __init__(self, 
                  data_dir: str = "data",
                  model_name: str = "llama3.2",
-                 embedding_model: str = "sentence-transformers/all-mpnet-base-v2",
-                 temperature: float = 0.7,
-                 top_p: float = 0.9,
-                 top_k: int = 50):
+                 embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2",
+                 temperature: float = 0.2,
+                 top_p: float = 0.2,
+                 top_k: int = 20):
         # Initialize directories
         self.data_dir = Path(data_dir)
         self.docs_dir = self.data_dir / "documents"
@@ -211,7 +211,7 @@ class RAGSystem:
             for doc in self.documents.values()
         ]
     
-    def chat(self, user_id: str, query: str, sampling_params: Optional[Dict] = None):
+    def chat(self, user_id: str, query: str, sampling_params: Optional[Dict] = None, retrieval_params: Optional[Dict] = None) -> Dict:
         """Enhanced chat function with better retrieval and fallback"""
         if sampling_params:
             self.llm = ChatOllama(model="llama3.2", **sampling_params)
@@ -224,13 +224,21 @@ class RAGSystem:
                 "source_documents": []
             }
             
-        # Configure retriever with better parameters
+        retrieval_config = {
+        'k': 5,
+        'fetch_k': 20,
+        'mmr_lambda': 0.7
+        }
+        if retrieval_params:
+            retrieval_config.update(retrieval_params)
+                
+        # Configure retriever with user-specified parameters
         retriever = self.vector_store.as_retriever(
-            search_type="mmr",  # Use MMR for diversity
+            search_type="mmr",
             search_kwargs={
-                'k': 4,  # Number of documents to fetch
-                'lambda_mult': 0.7,  # Balance between relevance and diversity
-                'fetch_k': 20  # Fetch more documents for MMR to choose from
+                'k': retrieval_config['k'],
+                'fetch_k': retrieval_config['fetch_k'],
+                'lambda_mult': retrieval_config['mmr_lambda']
             }
         )
         
@@ -244,7 +252,7 @@ class RAGSystem:
 
         Question: {question}
 
-        Answer the question based only on the provided context. Include specific references to the context used."""
+        Answer:"""
         
         qa_chain = RetrievalQA.from_chain_type(
             llm=self.llm,
