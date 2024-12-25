@@ -28,7 +28,7 @@ class DocumentInfo:
     added_at: str
 
 class DocumentProcessor:
-    def __init__(self, chunk_size: int = 2000, chunk_overlap: int = 200):
+    def __init__(self, chunk_size: int = 1000, chunk_overlap: int = 200):
         self.text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap,
@@ -62,11 +62,12 @@ class DocumentProcessor:
 class RAGSystem:
     def __init__(self, 
                  data_dir: str = "data",
-                 model_name: str = "llama3.2",
-                 embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2",
+                 model_name: str = "llama3.1",
+                 embedding_model: str = "sentence-transformers/all-mpnet-base-v2",
                  temperature: float = 0.2,
                  top_p: float = 0.2,
                  top_k: int = 20):
+        self.model_name = model_name
         # Initialize directories
         self.data_dir = Path(data_dir)
         self.docs_dir = self.data_dir / "documents"
@@ -214,7 +215,7 @@ class RAGSystem:
     def chat(self, user_id: str, query: str, sampling_params: Optional[Dict] = None, retrieval_params: Optional[Dict] = None) -> Dict:
         """Enhanced chat function with better retrieval and fallback"""
         if sampling_params:
-            self.llm = ChatOllama(model="llama3.2", **sampling_params)
+            self.llm = ChatOllama(model=self.model_name, **sampling_params)
             
         # If no documents, use vanilla LLM
         if not self.documents:
@@ -225,7 +226,7 @@ class RAGSystem:
             }
             
         retrieval_config = {
-        'k': 5,
+        'k': 10,
         'fetch_k': 20,
         'mmr_lambda': 0.7
         }
@@ -268,7 +269,7 @@ class RAGSystem:
         )
         
         # Get response
-        result = qa_chain({"query": query})
+        result = qa_chain.invoke({"query": query})
         
         return {
             "answer": result["result"],
