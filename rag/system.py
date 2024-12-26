@@ -5,47 +5,95 @@ import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
-from langchain.chains import RetrievalQA
-from langchain.prompts import PromptTemplate
 from langchain.schema import Document
-from langchain.schema.runnable import RunnablePassthrough
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_community.document_loaders import PyPDFLoader
-from langchain_community.document_loaders import TextLoader
+from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_community.vectorstores import FAISS
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_ollama import ChatOllama
+from langchain_ollama.embeddings import OllamaEmbeddings
 
 
 @dataclass
 class DocumentInfo:
     id: str
     name: str
-    type: str  # 'pdf' or 'text'
+    type: str
     path: str
     chunks: int
     added_at: str
 
 
-class DocumentProcessor:
-    def __init__(self, chunk_size: int = 1000, chunk_overlap: int = 200):
+class RAGSystem:
+    def __init__(
+        self,
+        data_dir: str = "data",
+        model_name: str = "llama3.2",
+        embedding_model: str = "nomic-embed-text",
+    ):
+        self.model_name = model_name
+        self.data_dir = Path(data_dir)
+        self.docs_dir = self.data_dir / "documents"
+        self.index_path = self.data_dir / "faiss_index"
+        self.docs_metadata_path = self.data_dir / "docs_metadata.json"
+
+        self.docs_dir.mkdir(parents=True, exist_ok=True)
+        self.documents = self._load_documents_metadata()
+
+        self.embeddings = OllamaEmbeddings(model=embedding_model)
         self.text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=chunk_size,
-            chunk_overlap=chunk_overlap,
+            chunk_size=1000,
+            chunk_overlap=200,
             separators=["\n\n", "\n", ".", "!", "?", ",", " ", ""],
         )
 
-    def load_document(self, file_path: str, doc_id: str) -> List[Document]:
-        """Load and split a document into chunks."""
-        if file_path.endswith(".pdf"):
-            loader = PyPDFLoader(file_path)
-            documents = loader.load()
-        else:
-            loader = TextLoader(file_path, encoding="utf-8")
-            documents = loader.load()
+        self.vector_store = self._initialize_vector_store()
+        self.llm = self._initialize_llm()
 
+        self._setup_prompts()
+
+    def _initialize_vector_store(self) -> FAISS:
+        if self.index_path.exists():
+            return FAISS.load_local(
+                str(self.index_path),
+                self.embeddings,
+                allow_dangerous_deserialization=True,
+            )
+        vector_store = FAISS.from_texts(["Initial empty index"], self.embeddings)
+        vector_store.save_local(str(self.index_path))
+        return vector_store
+
+    def _initialize_llm(self, **kwargs) -> ChatOllama:
+        default_params = {
+            "model": self.model_name,
+            "temperature": 0.2,
+            "top_p": 0.2,
+            "top_k": 20,
+        }
+        default_params.update(kwargs)
+        return ChatOllama(**default_params)
+
+    def _setup_prompts(self):
+        self.system_prompt = """<|begin_of_text|><|start_header_id|>system<|end_header_id|>
+        You are a helpful assistant that answers questions based on provided context.
+        When context is provided, focus on that information. When no context is available, 
+        use your general knowledge to provide accurate responses.<|eot_id|>"""
+
+        self.chat_template = """{system_prompt}{history}<|start_header_id|>system<|end_header_id|>
+{context}<|eot_id|><|start_header_id|>user<|end_header_id|>
+{query}<|eot_id|><|start_header_id|>assistant<|end_header_id|>"""
+
+        self.vanilla_template = """{system_prompt}{history}<|start_header_id|>user<|end_header_id|>
+{query}<|eot_id|><|start_header_id|>assistant<|end_header_id|>"""
+
+    def _load_document(self, file_path: str, doc_id: str) -> List[Document]:
+        loader = (
+            PyPDFLoader(file_path)
+            if file_path.endswith(".pdf")
+            else TextLoader(file_path)
+        )
+        documents = loader.load()
         chunks = self.text_splitter.split_documents(documents)
 
         file_name = Path(file_path).name
@@ -58,110 +106,19 @@ class DocumentProcessor:
                     "total_chunks": len(chunks),
                 }
             )
-
         return chunks
 
-
-class RAGSystem:
-    def __init__(
-        self,
-        data_dir: str = "data",
-        model_name: str = "llama3.2",
-        embedding_model: str = "sentence-transformers/all-mpnet-base-v2",
-        temperature: float = 0.2,
-        top_p: float = 0.2,
-        top_k: int = 20,
-    ):
-        self.model_name = model_name
-        self.data_dir = Path(data_dir)
-        self.docs_dir = self.data_dir / "documents"
-        self.index_path = self.data_dir / "faiss_index"
-        self.docs_metadata_path = self.data_dir / "docs_metadata.json"
-        self.chat_histories_path = self.data_dir / "chat_histories"
-
-        self.docs_dir.mkdir(parents=True, exist_ok=True)
-        self.chat_histories_path.mkdir(parents=True, exist_ok=True)
-
-        self.embeddings = HuggingFaceEmbeddings(model_name=embedding_model)
-        self.documents: Dict[str, DocumentInfo] = self._load_documents_metadata()
-        self.doc_processor = DocumentProcessor()
-
-        self.llm = ChatOllama(
-            model=model_name, temperature=temperature, top_p=top_p, top_k=top_k
-        )
-
-        if self.index_path.exists():
-            self.vector_store = FAISS.load_local(
-                str(self.index_path),
-                self.embeddings,
-                allow_dangerous_deserialization=True,
-            )
-        else:
-            self.vector_store = FAISS.from_texts(
-                ["Initial empty index"], self.embeddings
-            )
-            self.vector_store.save_local(str(self.index_path))
-
-        self.vanilla_prompt = PromptTemplate(
-            input_variables=["query"], template="Question: {query}\n\nAnswer:"
-        )
-        self.vanilla_chain = (
-            {"query": RunnablePassthrough()} | self.vanilla_prompt | self.llm
-        )
-
-        self.system_prompt = """<|begin_of_text|><|start_header_id|>system<|end_header_id|>
-        Cutting Knowledge Date: December 2023
-        Today Date: {current_date}
-        You are a helpful assistant that answers questions based on provided context.
-        When context is provided, focus on that information. When no context is available, 
-        use your general knowledge to provide accurate responses.<|eot_id|>"""
-
-        # Updated chat template for context-based queries with history
-        self.chat_template = """{system_prompt}{history}<|start_header_id|>system<|end_header_id|>
-{context}<|eot_id|><|start_header_id|>user<|end_header_id|>
-{query}<|eot_id|><|start_header_id|>assistant<|end_header_id|>"""
-
-        # Template for no-context queries with history
-        self.vanilla_template = """{system_prompt}{history}<|start_header_id|>user<|end_header_id|>
-{query}<|eot_id|><|start_header_id|>assistant<|end_header_id|>"""
-
-    def format_chat_history(self, history):
-        """Format chat history into the required format with headers."""
-        formatted_history = ""
-        for msg in history:
-            role = msg.get("role")
-            content = msg.get("content")
-            
-            # Skip system messages as they're for display only
-            if role == "system":
-                continue
-                
-            formatted_history += f"<|start_header_id|>{role}<|end_header_id|>\n{content}<|eot_id|>"
-        
-        return formatted_history
-
     def _load_documents_metadata(self) -> Dict[str, DocumentInfo]:
-        if self.docs_metadata_path.exists():
-            try:
-                with open(self.docs_metadata_path, "r") as f:
-                    data = json.load(f)
-                    documents = {}
-                    for k, v in data.items():
-                        if isinstance(v, dict):
-                            doc_info = DocumentInfo(
-                                id=v.get("id", k),
-                                name=v.get("name", ""),
-                                type=v.get("type", ""),
-                                path=v.get("path", ""),
-                                chunks=v.get("chunks", 0),
-                                added_at=v.get("added_at", ""),
-                            )
-                            documents[k] = doc_info
-                    return documents
-            except Exception as e:
-                print(f"Error loading metadata: {e}")
-                return {}
-        return {}
+        if not self.docs_metadata_path.exists():
+            return {}
+
+        try:
+            with open(self.docs_metadata_path, "r") as f:
+                data = json.load(f)
+                return {k: DocumentInfo(**v) for k, v in data.items()}
+        except Exception as e:
+            print(f"Error loading metadata: {e}")
+            return {}
 
     def _save_documents_metadata(self):
         with open(self.docs_metadata_path, "w") as f:
@@ -173,9 +130,9 @@ class RAGSystem:
         new_path = str(self.docs_dir / f"{doc_id}_{file_name}")
         shutil.copy2(file_path, new_path)
 
-        chunks = self.doc_processor.load_document(new_path, doc_id)
+        chunks = self._load_document(new_path, doc_id)
 
-        doc = DocumentInfo(
+        self.documents[doc_id] = DocumentInfo(
             id=doc_id,
             name=file_name,
             type=doc_type,
@@ -183,7 +140,6 @@ class RAGSystem:
             chunks=len(chunks),
             added_at=time.strftime("%Y-%m-%d %H:%M:%S"),
         )
-        self.documents[doc_id] = doc
         self._save_documents_metadata()
 
         if not self.vector_store:
@@ -205,103 +161,80 @@ class RAGSystem:
         del self.documents[doc_id]
         self._save_documents_metadata()
 
+        # Rebuild index
         all_chunks = []
-        for doc_id_iter, doc in self.documents.items():
-            chunks = self.doc_processor.load_document(doc.path, doc_id_iter)
+        for doc_id, doc in self.documents.items():
+            chunks = self._load_document(doc.path, doc_id)
             all_chunks.extend(chunks)
 
-        if all_chunks:
-            self.vector_store = FAISS.from_documents(all_chunks, self.embeddings)
-        else:
-            self.vector_store = FAISS.from_texts(
-                ["Initial empty index"], self.embeddings
-            )
-
+        self.vector_store = FAISS.from_documents(
+            all_chunks or ["Initial empty index"], self.embeddings
+        )
         self.vector_store.save_local(str(self.index_path))
 
     def get_documents(self) -> List[Dict]:
-        return [
-            {
-                "name": doc.name,
-                "type": doc.type,
-                "id": doc.id,
-                "chunks": doc.chunks,
-                "added_at": doc.added_at,
-            }
-            for doc in self.documents.values()
-        ]
+        return [doc.__dict__ for doc in self.documents.values()]
 
-    def get_relevant_context(self, query: str, retrieval_params: Optional[Dict] = None) -> Tuple[str, List[Document]]:
-        """Separate function to handle document retrieval"""
+    def get_relevant_context(
+        self, query: str, retrieval_params: Optional[Dict] = None
+    ) -> Tuple[str, List[Document]]:
         if not self.documents:
             return "", []
 
-        retrieval_config = {
+        config = {
             "k": 20,
             "fetch_k": 100,
-            "mmr_lambda": 0.7
+            "mmr_lambda": 0.7,
+            **(retrieval_params or {}),
         }
-        if retrieval_params:
-            retrieval_config.update(retrieval_params)
 
         retriever = self.vector_store.as_retriever(
             search_type="mmr",
             search_kwargs={
-                "k": retrieval_config["k"],
-                "fetch_k": retrieval_config["fetch_k"],
-                "lambda_mult": retrieval_config["mmr_lambda"],
+                "k": config["k"],
+                "fetch_k": config["fetch_k"],
+                "lambda_mult": config["mmr_lambda"],
             },
         )
 
         docs = retriever.invoke(query)
-        context = "\n\n".join([doc.page_content for doc in docs])
-        
+        context = "\n\n".join(doc.page_content for doc in docs)
         return context, docs
 
-    def chat(self, user_id: str, query: str, 
-             history: Optional[List[Dict]] = None,
-             sampling_params: Optional[Dict] = None,
-             retrieval_params: Optional[Dict] = None) -> Dict:
-        """Updated chat function with multi-turn support"""
+    def format_chat_history(self, history: List[Dict]) -> str:
+        return "".join(
+            f"<|start_header_id|>{msg['role']}<|end_header_id|>\n{msg['content']}<|eot_id|>"
+            for msg in history
+            if msg["role"] != "system"
+        )
+
+    def chat(
+        self,
+        user_id: str,
+        query: str,
+        history: Optional[List[Dict]] = None,
+        sampling_params: Optional[Dict] = None,
+        retrieval_params: Optional[Dict] = None,
+    ) -> Dict:
         if sampling_params:
-            self.llm = ChatOllama(model=self.model_name, **sampling_params)
+            self.llm = self._initialize_llm(**sampling_params)
 
-        # Initialize history if None
-        if history is None:
-            history = []
-
-        # Format existing chat history
-        formatted_history = self.format_chat_history(history)
-
-        # Get current date for system prompt
-        current_date = time.strftime("%d %B %Y")
-        formatted_system_prompt = self.system_prompt.format(current_date=current_date)
-
-        # Get relevant context
+        formatted_history = self.format_chat_history(history or [])
         context, source_docs = self.get_relevant_context(query, retrieval_params)
 
-        # Generate response using appropriate template
-        if not context:
-            # Use vanilla template for no-context queries
-            prompt = self.vanilla_template.format(
-                system_prompt=formatted_system_prompt,
-                history=formatted_history,
-                query=query
-            )
-        else:
-            # Use context-aware template
-            prompt = self.chat_template.format(
-                system_prompt=formatted_system_prompt,
-                history=formatted_history,
-                context=context,
-                query=query
-            )
+        template = self.chat_template if context else self.vanilla_template
+        prompt = template.format(
+            system_prompt=self.system_prompt,
+            history=formatted_history,
+            context=context,
+            query=query,
+        )
 
         response = self.llm.invoke(prompt)
-        
+
         return {
             "answer": response,
             "source_documents": source_docs,
             "context": context,
-            "prompt": prompt
+            "prompt": prompt,
         }
