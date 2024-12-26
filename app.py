@@ -76,27 +76,78 @@ def chat(
     mmr_lambda,
     fetch_k,
 ):
+    """Updated Gradio chat function that keeps sources separate from chat history"""
     if not user_id:
         user_id = str(uuid.uuid4())
 
-    sampling_params = {"temperature": temperature, "top_p": top_p, "top_k": top_k}
+    sampling_params = {
+        "temperature": temperature,
+        "top_p": top_p,
+        "top_k": top_k
+    }
 
-    retrieval_params = {"k": retrieval_k, "fetch_k": fetch_k, "mmr_lambda": mmr_lambda}
+    retrieval_params = {
+        "k": retrieval_k,
+        "fetch_k": fetch_k,
+        "mmr_lambda": mmr_lambda
+    }
 
-    response = rag_system.chat(user_id, message, sampling_params, retrieval_params)
+    # Initialize history if None
+    if history is None:
+        history = []
 
-    # Format sources
-    sources = "\n\nSources:\n" + "\n".join(
-        [
-            f"- {doc.metadata.get('source', 'Unknown source')}"
-            for doc in response["source_documents"]
-        ]
+    # Get chat response with history
+    response = rag_system.chat(
+        user_id=user_id,
+        query=message,
+        history=history,
+        sampling_params=sampling_params,
+        retrieval_params=retrieval_params
     )
+    
+    # Extract the actual response content
+    if hasattr(response["answer"], "content"):
+        answer_content = response["answer"].content
+    else:
+        answer_content = str(response["answer"])
 
-    full_response = response["answer"] + sources
-    history.append((message, full_response))
+    # Format sources for display in UI (but don't include in history)
+    sources = [doc.metadata.get('source', 'Unknown source') 
+              for doc in response["source_documents"]]
+    sources_text = ""
+    if sources:
+        sources_text = "\n\nSources:\n" + "\n".join(f"- {source}" for source in sources)
+
+    if response.get("context"):
+        # Add context as system message if available
+        context_preview = (response["context"][:500] + "..." 
+                         if len(response["context"]) > 500 
+                         else response["context"])
+        history.append({
+            "role": "system",
+            "content": f"Context:\n{context_preview}"
+        })
+
+    # Add user message
+    history.append({
+        "role": "user",
+        "content": message
+    })
+
+    # Add assistant response WITHOUT sources in the history
+    history.append({
+        "role": "assistant",
+        "content": answer_content
+    })
+
+    # Add sources as additional information in the UI
+    if sources_text:
+        history.append({
+            "role": "system",
+            "content": sources_text
+        })
+
     return "", history, user_id
-
 
 with gr.Blocks() as demo:
     gr.Markdown("# RAG-based Chat Application")
@@ -105,13 +156,21 @@ with gr.Blocks() as demo:
         # Chat Section
         with gr.Column(scale=2):
             gr.Markdown("## Chat")
-
-            chatbot = gr.Chatbot(type="messages", height=400)
+            
+            # Update Chatbot component to use message format
+            chatbot = gr.Chatbot(
+                height=600,
+                type="messages",
+                layout="bubble",
+            )
             user_id = gr.Textbox(visible=False)
 
             with gr.Row():
                 msg = gr.Textbox(
-                    show_label=False, placeholder="Enter your message...", scale=4
+                    show_label=False,
+                    placeholder="Enter your message...",
+                    scale=4,
+                    container=False,
                 )
                 send = gr.Button("Send", scale=1)
 
@@ -121,11 +180,11 @@ with gr.Blocks() as demo:
                         minimum=0.0,
                         maximum=2.0,
                         value=0.3,
-                        step=0.1,
+                        step=0.01,
                         label="Temperature",
                     )
                     top_p = gr.Slider(
-                        minimum=0.0, maximum=1.0, value=0.2, step=0.1, label="Top P"
+                        minimum=0.0, maximum=1.0, value=0.2, step=0.01, label="Top P"
                     )
                     top_k = gr.Slider(
                         minimum=1, maximum=100, value=20, step=1, label="Top K"
@@ -134,22 +193,22 @@ with gr.Blocks() as demo:
                 with gr.Tab("Retrieval Parameters"):
                     retrieval_k = gr.Slider(
                         minimum=1,
-                        maximum=20,
-                        value=5,
+                        maximum=100,
+                        value=20,
                         step=1,
                         label="Number of Retrieved Documents",
                     )
                     mmr_lambda = gr.Slider(
                         minimum=0.0,
                         maximum=1.0,
-                        value=0.7,
-                        step=0.1,
+                        value=0.8,
+                        step=0.05,
                         label="MMR Diversity (λ)",
                     )
                     fetch_k = gr.Slider(
                         minimum=10,
-                        maximum=50,
-                        value=20,
+                        maximum=200,
+                        value=60,
                         step=5,
                         label="Initial Fetch Size",
                     )
@@ -223,4 +282,4 @@ with gr.Blocks() as demo:
     docs_table.select(remove_document, None, [docs_table, status_msg])
 
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(share=True)

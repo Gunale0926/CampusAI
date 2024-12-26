@@ -5,7 +5,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Tuple
 
 from langchain.chains import RetrievalQA
 from langchain.prompts import PromptTemplate
@@ -109,6 +109,37 @@ class RAGSystem:
             {"query": RunnablePassthrough()} | self.vanilla_prompt | self.llm
         )
 
+        self.system_prompt = """<|begin_of_text|><|start_header_id|>system<|end_header_id|>
+        Cutting Knowledge Date: December 2023
+        Today Date: {current_date}
+        You are a helpful assistant that answers questions based on provided context.
+        When context is provided, focus on that information. When no context is available, 
+        use your general knowledge to provide accurate responses.<|eot_id|>"""
+
+        # Updated chat template for context-based queries with history
+        self.chat_template = """{system_prompt}{history}<|start_header_id|>system<|end_header_id|>
+{context}<|eot_id|><|start_header_id|>user<|end_header_id|>
+{query}<|eot_id|><|start_header_id|>assistant<|end_header_id|>"""
+
+        # Template for no-context queries with history
+        self.vanilla_template = """{system_prompt}{history}<|start_header_id|>user<|end_header_id|>
+{query}<|eot_id|><|start_header_id|>assistant<|end_header_id|>"""
+
+    def format_chat_history(self, history):
+        """Format chat history into the required format with headers."""
+        formatted_history = ""
+        for msg in history:
+            role = msg.get("role")
+            content = msg.get("content")
+            
+            # Skip system messages as they're for display only
+            if role == "system":
+                continue
+                
+            formatted_history += f"<|start_header_id|>{role}<|end_header_id|>\n{content}<|eot_id|>"
+        
+        return formatted_history
+
     def _load_documents_metadata(self) -> Dict[str, DocumentInfo]:
         if self.docs_metadata_path.exists():
             try:
@@ -200,21 +231,16 @@ class RAGSystem:
             for doc in self.documents.values()
         ]
 
-    def chat(
-        self,
-        user_id: str,
-        query: str,
-        sampling_params: Optional[Dict] = None,
-        retrieval_params: Optional[Dict] = None,
-    ) -> Dict:
-        if sampling_params:
-            self.llm = ChatOllama(model=self.model_name, **sampling_params)
-
+    def get_relevant_context(self, query: str, retrieval_params: Optional[Dict] = None) -> Tuple[str, List[Document]]:
+        """Separate function to handle document retrieval"""
         if not self.documents:
-            result = self.vanilla_chain.invoke(query)
-            return {"answer": result, "source_documents": []}
+            return "", []
 
-        retrieval_config = {"k": 10, "fetch_k": 20, "mmr_lambda": 0.7}
+        retrieval_config = {
+            "k": 20,
+            "fetch_k": 100,
+            "mmr_lambda": 0.7
+        }
         if retrieval_params:
             retrieval_config.update(retrieval_params)
 
@@ -227,32 +253,56 @@ class RAGSystem:
             },
         )
 
-        template = """Use the following pieces of context to answer the question at the end. 
-        If you don't know the answer or can't find it in the context, just say that you don't know. 
-        Don't try to make up an answer.
+        docs = retriever.invoke(query)
+        context = "\n\n".join([doc.page_content for doc in docs])
+        
+        return context, docs
 
-        Context:
-        {context}
+    def chat(self, user_id: str, query: str, 
+             history: Optional[List[Dict]] = None,
+             sampling_params: Optional[Dict] = None,
+             retrieval_params: Optional[Dict] = None) -> Dict:
+        """Updated chat function with multi-turn support"""
+        if sampling_params:
+            self.llm = ChatOllama(model=self.model_name, **sampling_params)
 
-        Question: {question}
+        # Initialize history if None
+        if history is None:
+            history = []
 
-        Answer:"""
+        # Format existing chat history
+        formatted_history = self.format_chat_history(history)
+        print(formatted_history)
 
-        qa_chain = RetrievalQA.from_chain_type(
-            llm=self.llm,
-            chain_type="stuff",
-            retriever=retriever,
-            return_source_documents=True,
-            chain_type_kwargs={
-                "prompt": PromptTemplate(
-                    template=template, input_variables=["context", "question"]
-                )
-            },
-        )
+        # Get current date for system prompt
+        current_date = time.strftime("%d %B %Y")
+        formatted_system_prompt = self.system_prompt.format(current_date=current_date)
 
-        result = qa_chain.invoke({"query": query})
+        # Get relevant context
+        context, source_docs = self.get_relevant_context(query, retrieval_params)
 
+        # Generate response using appropriate template
+        if not context:
+            # Use vanilla template for no-context queries
+            prompt = self.vanilla_template.format(
+                system_prompt=formatted_system_prompt,
+                history=formatted_history,
+                query=query
+            )
+        else:
+            # Use context-aware template
+            prompt = self.chat_template.format(
+                system_prompt=formatted_system_prompt,
+                history=formatted_history,
+                context=context,
+                query=query
+            )
+
+        response = self.llm.invoke(prompt)
+        
         return {
-            "answer": result["result"],
-            "source_documents": result["source_documents"],
+            "answer": response,
+            "source_documents": source_docs,
+            "context": context,
+            "prompt": prompt
         }
