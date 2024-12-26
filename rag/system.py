@@ -272,7 +272,6 @@ class RAGSystem:
 
         # Format existing chat history
         formatted_history = self.format_chat_history(history)
-        print(formatted_history)
 
         # Get current date for system prompt
         current_date = time.strftime("%d %B %Y")

@@ -150,7 +150,8 @@ def chat(
     return "", history, user_id
 
 with gr.Blocks() as demo:
-    gr.Markdown("# RAG-based Chat Application")
+    gr.Markdown("# SemGPT Demo")
+    gr.Markdown("Copyright (c) SemAI 2024. Work in progress.")
 
     with gr.Row():
         # Chat Section
@@ -216,6 +217,7 @@ with gr.Blocks() as demo:
         # Document Management Section
         with gr.Column(scale=1):
             gr.Markdown("## Document Management")
+            gr.Markdown("Click on a document to remove it from the system.")
 
             docs_table = gr.Dataframe(
                 headers=["Name", "Type", "ID", "Chunks", "Added At"],
