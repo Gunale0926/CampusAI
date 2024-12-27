@@ -30,7 +30,7 @@ class RAGSystem:
         self,
         data_dir: str = "data",
         model_name: str = "llama3.2",
-        embedding_model: str = "nomic-embed-text",
+        embedding_model: str = "nomic-embed-text:v1.5",
     ):
         self.model_name = model_name
         self.data_dir = Path(data_dir)
