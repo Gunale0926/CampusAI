@@ -9,10 +9,10 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
 
 ### Technical Tasks
 - [ ] Add support for more document types
-- [ ] Web Data Integration
-  - [ ] Build modular web crawler
-  - [ ] Implement rate-limiting and politeness policies
-  - [ ] Add URL validation and filtering
+- [x] Web Data Integration
+  - [x] Build modular web crawler
+  - [x] Implement rate-limiting and politeness policies
+  - [x] Add URL validation and filtering
 - [ ] Advanced Document Processing
   - [ ] Implement semantic chunking (TBD)
   - [ ] Add document structure detection

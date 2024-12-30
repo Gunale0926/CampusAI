@@ -6,3 +6,5 @@ data/
 .venv/
 .idea/
 .gradio/
+tools/crawler_data
+tools/crawler.log
