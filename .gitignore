@@ -8,3 +8,4 @@ data/
 .gradio/
 tools/crawler_data
 tools/crawler.log
+tools/sem_data.txt
