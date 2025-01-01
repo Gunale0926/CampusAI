@@ -65,6 +65,7 @@ def create_gui():
         retrieval_k,
         mmr_lambda,
         fetch_k,
+        mixing_weight,
     ):
         if not user_id:
             user_id = str(uuid.uuid4())
@@ -83,6 +84,7 @@ def create_gui():
             history=history,
             sampling_params=sampling_params,
             retrieval_params=retrieval_params,
+            mixing_weight=mixing_weight,
         )
 
         answer_content = (
@@ -95,7 +97,6 @@ def create_gui():
             for doc in response["source_documents"]
         ]
 
-        # Add debugging info: retrieved context and sources
         retrieved_context = response.get("context", "No context retrieved.")
         debug_info = (
             f"Retrieved Context:\n{retrieved_context}\n\n"
@@ -128,7 +129,6 @@ def create_gui():
                 }
             )
 
-        # Ensure the correct number of outputs are returned
         return "", history, user_id, debug_info
 
     with gr.Blocks() as demo:
@@ -176,6 +176,15 @@ def create_gui():
                             10, 200, 60, step=5, label="Initial Fetch Size"
                         )
 
+                    with gr.Tab("Mixing Weight"):
+                        mixing_weight = gr.Slider(
+                            0.0,
+                            1.0,
+                            0.7,
+                            step=0.1,
+                            label="Mixing Weight (Relevance vs Keyword)",
+                        )
+
             with gr.Column(scale=1):
                 gr.Markdown("## Document Management")
                 gr.Markdown("Click on a document to remove it")
@@ -215,7 +224,9 @@ def create_gui():
             retrieval_k,
             mmr_lambda,
             fetch_k,
+            mixing_weight,
         ]
+
         chat_outputs = [msg, chatbot, user_id, debug_info_display]
 
         send.click(chat, inputs=chat_inputs, outputs=chat_outputs)

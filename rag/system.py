@@ -196,8 +196,23 @@ class RAGSystem:
         return [doc.__dict__ for doc in self.documents.values()]
 
     def get_relevant_context(
-        self, query: str, retrieval_params: Optional[Dict] = None
+        self,
+        query: str,
+        retrieval_params: Optional[Dict] = None,
+        mixing_weight: float = 0.5,
     ) -> Tuple[str, List[Document]]:
+        """
+        Retrieves context using a mix of keyword-based and relevance-based search.
+
+        Args:
+            query: User's query.
+            retrieval_params: Parameters for retrieval configuration.
+            mixing_weight: Weight for relevance-based scores (0.0 to 1.0).
+                           Higher weight prioritizes relevance-based results.
+
+        Returns:
+            A tuple of concatenated context and list of source documents.
+        """
         if not self.documents:
             return "", []
 
@@ -208,7 +223,8 @@ class RAGSystem:
             **(retrieval_params or {}),
         }
 
-        retriever = self.vector_store.as_retriever(
+        # Perform relevance-based search
+        retriever_relevance = self.vector_store.as_retriever(
             search_type="mmr",
             search_kwargs={
                 "k": config["k"],
@@ -216,10 +232,37 @@ class RAGSystem:
                 "lambda_mult": config["mmr_lambda"],
             },
         )
+        docs_relevance = retriever_relevance.invoke(query)
 
-        docs = retriever.invoke(query)
-        context = "\n\n".join(doc.page_content for doc in docs)
-        return context, docs
+        # Perform keyword-based search
+        retriever_keyword = self.vector_store.as_retriever(
+            search_type="similarity",
+            search_kwargs={"k": config["k"]},
+        )
+        docs_keyword = retriever_keyword.invoke(query)
+
+        # Combine results with weighted scores
+        doc_scores = {}
+        for doc in docs_relevance:
+            score = doc.metadata.get("score", 1.0) * mixing_weight
+            doc_scores[doc.page_content] = score
+
+        for doc in docs_keyword:
+            score = doc.metadata.get("score", 1.0) * (1 - mixing_weight)
+            if doc.page_content in doc_scores:
+                doc_scores[doc.page_content] += score
+            else:
+                doc_scores[doc.page_content] = score
+
+        # Sort by combined score
+        sorted_docs = sorted(doc_scores.items(), key=lambda x: x[1], reverse=True)
+        selected_docs = [
+            Document(page_content=doc[0]) for doc in sorted_docs[: config["k"]]
+        ]
+
+        # Concatenate content
+        context = "\n\n".join(doc.page_content for doc in selected_docs)
+        return context, selected_docs
 
     def format_chat_history(self, history: List[Dict]) -> str:
         return "".join(
@@ -235,12 +278,18 @@ class RAGSystem:
         history: Optional[List[Dict]] = None,
         sampling_params: Optional[Dict] = None,
         retrieval_params: Optional[Dict] = None,
+        mixing_weight: float = 0.5,
     ) -> Dict:
+        """
+        Handles the chat interface, retrieving context and generating responses.
+        """
         if sampling_params:
             self.llm = self._initialize_llm(**sampling_params)
 
         formatted_history = self.format_chat_history(history or [])
-        context, source_docs = self.get_relevant_context(query, retrieval_params)
+        context, source_docs = self.get_relevant_context(
+            query, retrieval_params, mixing_weight
+        )
 
         template = self.chat_template if context else self.vanilla_template
         prompt = template.format(
