@@ -95,6 +95,13 @@ def create_gui():
             for doc in response["source_documents"]
         ]
 
+        # Add debugging info: retrieved context and sources
+        retrieved_context = response.get("context", "No context retrieved.")
+        debug_info = (
+            f"Retrieved Context:\n{retrieved_context}\n\n"
+            f"Sources:\n" + "\n".join(f"- {source}" for source in sources)
+        )
+
         if response.get("context"):
             context_preview = (
                 f"{response['context'][:500]}..."
@@ -121,7 +128,8 @@ def create_gui():
                 }
             )
 
-        return "", history, user_id
+        # Ensure the correct number of outputs are returned
+        return "", history, user_id, debug_info
 
     with gr.Blocks() as demo:
         gr.Markdown("# SemGPT Chatbot Interface")
@@ -188,6 +196,15 @@ def create_gui():
                     text_upload = gr.File(label="Upload Text", file_types=[".txt"])
                     add_text_btn = gr.Button("Add Text")
 
+            with gr.Column(scale=1):
+                gr.Markdown("## Debugging Information")
+                debug_info_display = gr.Textbox(
+                    label="Debugging Info",
+                    interactive=False,
+                    lines=15,
+                    value="No debug info available.",
+                )
+
         chat_inputs = [
             msg,
             chatbot,
@@ -199,7 +216,7 @@ def create_gui():
             mmr_lambda,
             fetch_k,
         ]
-        chat_outputs = [msg, chatbot, user_id]
+        chat_outputs = [msg, chatbot, user_id, debug_info_display]
 
         send.click(chat, inputs=chat_inputs, outputs=chat_outputs)
         msg.submit(chat, inputs=chat_inputs, outputs=chat_outputs)
