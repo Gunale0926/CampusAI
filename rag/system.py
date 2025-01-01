@@ -14,6 +14,8 @@ from langchain_community.vectorstores import FAISS
 from langchain_ollama import ChatOllama
 from langchain_ollama.embeddings import OllamaEmbeddings
 
+import spacy
+
 
 @dataclass
 class DocumentInfo:
@@ -53,6 +55,9 @@ class RAGSystem:
 
         self._setup_prompts()
 
+        # Load spaCy model for semantic chunking
+        self.nlp = spacy.load("en_core_web_sm")
+
     def _initialize_vector_store(self) -> FAISS:
         if self.index_path.exists():
             return FAISS.load_local(
@@ -78,7 +83,7 @@ class RAGSystem:
         self.system_prompt = """<|begin_of_text|><|start_header_id|>system<|end_header_id|>
         You are a helpful AI assistant that answers questions based on provided context. You are dedicated to Wyoming Seminary Upper School. You are developed by SemAI. SemAI is a club focused on AI research at Wyoming Seminary.
 
-        The main developer of this project is Yang Cao, Jichen Li, Yicheng Li and Richard Qian, four students at SemAI Club. Other members of SemAI are also involved in this project. They are all high school students at Wyoming Seminary.
+        The main developers of this project are Yang Cao, Jichen Li, Yicheng Li and Richard Qian, four students at SemAI Club. Other members of SemAI are also involved in this project. They are all high school students at Wyoming Seminary.
 
         When context is provided, focus on that information, but no need to stress "following the text". When there's no context is suitable for answering this question, you should only use your general knowledge to provide accurate responses.<|eot_id|>"""
 
@@ -89,6 +94,14 @@ class RAGSystem:
         self.vanilla_template = """{history}{system_prompt}<|start_header_id|>user<|end_header_id|>
 {query}<|eot_id|><|start_header_id|>assistant<|end_header_id|>"""
 
+    def semantic_chunking(self, text: str) -> List[str]:
+        """Perform semantic chunking using spaCy"""
+        doc = self.nlp(text)
+        chunks = []
+        for sent in doc.sents:
+            chunks.append(sent.text.strip())
+        return chunks
+
     def _load_document(self, file_path: str, doc_id: str) -> List[Document]:
         loader = (
             PyPDFLoader(file_path)
@@ -96,19 +109,24 @@ class RAGSystem:
             else TextLoader(file_path)
         )
         documents = loader.load()
-        chunks = self.text_splitter.split_documents(documents)
+
+        all_chunks = []
+        for doc in documents:
+            text_chunks = self.semantic_chunking(doc.page_content)
+            for chunk in text_chunks:
+                all_chunks.append(Document(page_content=chunk))
 
         file_name = Path(file_path).name
-        for i, chunk in enumerate(chunks):
+        for i, chunk in enumerate(all_chunks):
             chunk.metadata.update(
                 {
                     "source": file_name,
                     "doc_id": doc_id,
                     "chunk_id": i,
-                    "total_chunks": len(chunks),
+                    "total_chunks": len(all_chunks),
                 }
             )
-        return chunks
+        return all_chunks
 
     def _load_documents_metadata(self) -> Dict[str, DocumentInfo]:
         if not self.docs_metadata_path.exists():

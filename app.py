@@ -126,12 +126,21 @@ def create_gui():
     with gr.Blocks() as demo:
         gr.Markdown("# SemGPT Chatbot Interface")
         gr.Markdown("Copyright (c) SemAI 2024. Work in progress.")
-        gr.Markdown("*SemGPT can make mistakes. Please verify the information before using it.*")
+        gr.Markdown(
+            "*SemGPT can make mistakes. Please verify the information before using it.*"
+        )
 
         with gr.Row():
             with gr.Column(scale=2):
                 gr.Markdown("## Chat")
-                chatbot = gr.Chatbot(height=600, type="messages", layout="bubble", show_copy_button=True, show_copy_all_button=True, avatar_images=(None, "./assets/assistant.svg"))
+                chatbot = gr.Chatbot(
+                    height=600,
+                    type="messages",
+                    layout="bubble",
+                    show_copy_button=True,
+                    show_copy_all_button=True,
+                    avatar_images=(None, "./assets/assistant.svg"),
+                )
                 user_id = gr.Textbox(visible=False)
 
                 with gr.Row():

@@ -14,7 +14,7 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
   - [x] Implement rate-limiting and politeness policies
   - [x] Add URL validation and filtering
 - [ ] Advanced Document Processing
-  - [ ] Implement semantic chunking (TBD)
+  - [x] Implement semantic chunking
   - [ ] Add document structure detection
   - [ ] Create preprocessing pipeline
 
@@ -61,7 +61,7 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
   - [ ] Add responsive design
   - [ ] Create dark/light themes
 - [ ] Usability Features
-  - [ ] Add clipboard integration
+  - [x] Add clipboard integration
   - [ ] Implement keyboard shortcuts
   - [ ] Add message threading (TBD)
 - [ ] Real-time Features

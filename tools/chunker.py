@@ -2,6 +2,7 @@ import spacy
 import os
 import sys
 
+
 def chunk_text(input_file, output_dir, max_length=1900, overlap=200):
     """
     Chunk a large text file into smaller text files with overlapping context.
@@ -47,7 +48,9 @@ def chunk_text(input_file, output_dir, max_length=1900, overlap=200):
     chunks_with_overlap = []
     for i, chunk in enumerate(chunks):
         if i > 0:
-            overlap_text = chunks[i - 1][-overlap:]  # Get overlap from the previous chunk
+            overlap_text = chunks[i - 1][
+                -overlap:
+            ]  # Get overlap from the previous chunk
             chunk = overlap_text + " " + chunk
         if len(chunk) > max_length:
             chunk = chunk[:max_length]  # Ensure the chunk does not exceed max_length
@@ -60,6 +63,7 @@ def chunk_text(input_file, output_dir, max_length=1900, overlap=200):
             out_file.write(chunk)
 
     print(f"Chunking completed. {len(chunks_with_overlap)} files saved in {output_dir}")
+
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
