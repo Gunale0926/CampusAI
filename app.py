@@ -131,7 +131,7 @@ def create_gui():
         with gr.Row():
             with gr.Column(scale=2):
                 gr.Markdown("## Chat")
-                chatbot = gr.Chatbot(height=600, type="messages", layout="bubble")
+                chatbot = gr.Chatbot(height=600, type="messages", layout="bubble", show_copy_button=True, show_copy_all_button=True, avatar_images=(None, "./assets/assistant.svg"))
                 user_id = gr.Textbox(visible=False)
 
                 with gr.Row():

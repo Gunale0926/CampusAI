@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="200px"
+   height="200px"
+   viewBox="0 0 200 200"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="Logo.svg"
+   inkscape:version="1.3.2 (091e20e, 2023-11-25)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="1.18"
+     inkscape:cx="99.576271"
+     inkscape:cy="99.576271"
+     inkscape:window-width="1512"
+     inkscape:window-height="916"
+     inkscape:window-x="0"
+     inkscape:window-y="38"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="svg1" />
+  <title
+     id="title1">Logo</title>
+  <g
+     id="Page-1"
+     stroke="none"
+     stroke-width="1"
+     fill="none"
+     fill-rule="evenodd">
+    <path
+       d="M119.5,161.5 L119.5,200.5 L19,200.5 C13.8913661,200.5 9.26636606,198.429317 5.91852455,195.081475 C2.57068303,191.733634 0.5,187.108634 0.5,182 L0.5,161.5 L119.5,161.5 Z M180,81.5 C185.384776,81.5 190.259776,83.6826118 193.788582,87.2114178 C197.317388,90.7402237 199.5,95.6152237 199.5,101 L199.5,181 C199.5,186.384776 197.317388,191.259776 193.788582,194.788582 C190.259776,198.317388 185.384776,200.5 180,200.5 L160.5,200.5 L160.5,81.5 Z M39.5,1.5 L39.5,120.5 L20,120.5 C14.6152237,120.5 9.74022369,118.317388 6.21141777,114.788582 C2.68261184,111.259776 0.5,106.384776 0.5,101 L0.5,21 C0.5,15.6152237 2.68261184,10.7402237 6.21141777,7.21141777 C9.74022369,3.68261184 14.6152237,1.5 20,1.5 L39.5,1.5 Z M119.5,81.5 L119.5,120.5 L80.5,120.5 L80.5,81.5 L119.5,81.5 Z M180,1.5 C185.384776,1.5 190.259776,3.68261184 193.788582,7.21141777 C197.317388,10.7402237 199.5,15.6152237 199.5,21 L199.5,40.5 L80.5,40.5 L80.5,1.5 Z"
+       id="S"
+       stroke="#FFFFFF"
+       fill="#FFFFFF" />
+  </g>
+</svg>
