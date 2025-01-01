@@ -76,15 +76,17 @@ class RAGSystem:
 
     def _setup_prompts(self):
         self.system_prompt = """<|begin_of_text|><|start_header_id|>system<|end_header_id|>
-        You are a helpful assistant that answers questions based on provided context.
-        When context is provided, focus on that information. When no context is available, 
-        use your general knowledge to provide accurate responses.<|eot_id|>"""
+        You are a helpful AI assistant that answers questions based on provided context. You are dedicated to Wyoming Seminary Upper School. You are developed by SemAI. SemAI is a club focused on AI research at Wyoming Seminary.
 
-        self.chat_template = """{system_prompt}{history}<|start_header_id|>system<|end_header_id|>
-{context}<|eot_id|><|start_header_id|>user<|end_header_id|>
+        The main developer of this project is Yang Cao, Jichen Li, Yicheng Li and Richard Qian, four students at SemAI Club. Other members of SemAI are also involved in this project. They are all high school students at Wyoming Seminary.
+
+        When context is provided, focus on that information, but no need to stress "following the text". When there's no context is suitable for answering this question, you should only use your general knowledge to provide accurate responses.<|eot_id|>"""
+
+        self.chat_template = """{history}<|start_header_id|>system<|end_header_id|>
+{context}<|eot_id|>{system_prompt}<|start_header_id|>user<|end_header_id|>
 {query}<|eot_id|><|start_header_id|>assistant<|end_header_id|>"""
 
-        self.vanilla_template = """{system_prompt}{history}<|start_header_id|>user<|end_header_id|>
+        self.vanilla_template = """{history}{system_prompt}<|start_header_id|>user<|end_header_id|>
 {query}<|eot_id|><|start_header_id|>assistant<|end_header_id|>"""
 
     def _load_document(self, file_path: str, doc_id: str) -> List[Document]:

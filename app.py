@@ -124,8 +124,9 @@ def create_gui():
         return "", history, user_id
 
     with gr.Blocks() as demo:
-        gr.Markdown("# SemGPT Demo")
+        gr.Markdown("# SemGPT Chatbot Interface")
         gr.Markdown("Copyright (c) SemAI 2024. Work in progress.")
+        gr.Markdown("*SemGPT can make mistakes. Please verify the information before using it.*")
 
         with gr.Row():
             with gr.Column(scale=2):
