@@ -65,7 +65,8 @@ def create_gui():
         retrieval_k,
         mmr_lambda,
         fetch_k,
-        mixing_weight,
+        semantic_weight,
+        keyword_weight,
     ):
         if not user_id:
             user_id = str(uuid.uuid4())
@@ -84,7 +85,8 @@ def create_gui():
             history=history,
             sampling_params=sampling_params,
             retrieval_params=retrieval_params,
-            mixing_weight=mixing_weight,
+            semantic_weight=semantic_weight,
+            keyword_weight=keyword_weight,
         )
 
         answer_content = (
@@ -176,13 +178,12 @@ def create_gui():
                             10, 200, 60, step=5, label="Initial Fetch Size"
                         )
 
-                    with gr.Tab("Mixing Weight"):
-                        mixing_weight = gr.Slider(
-                            0.0,
-                            1.0,
-                            0.7,
-                            step=0.1,
-                            label="Mixing Weight (Relevance vs Keyword)",
+                    with gr.Tab("Weights"):
+                        semantic_weight = gr.Slider(
+                            0.0, 1.0, 0.6, step=0.1, label="Semantic Weight"
+                        )
+                        keyword_weight = gr.Slider(
+                            0.0, 1.0, 0.4, step=0.1, label="Keyword Weight"
                         )
 
             with gr.Column(scale=1):
@@ -224,7 +225,8 @@ def create_gui():
             retrieval_k,
             mmr_lambda,
             fetch_k,
-            mixing_weight,
+            semantic_weight,
+            keyword_weight,
         ]
 
         chat_outputs = [msg, chatbot, user_id, debug_info_display]
