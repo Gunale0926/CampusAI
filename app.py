@@ -167,7 +167,7 @@ def create_gui():
 
                     with gr.Tab("Retrieval Parameters"):
                         retrieval_k = gr.Slider(
-                            1, 100, 20, step=1, label="Retrieved Documents"
+                            1, 100, 10, step=1, label="Retrieved Documents"
                         )
                         mmr_lambda = gr.Slider(
                             0.0, 1.0, 0.8, step=0.05, label="MMR Diversity (λ)"
