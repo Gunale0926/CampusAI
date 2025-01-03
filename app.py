@@ -2,11 +2,8 @@ import shutil
 import tempfile
 import uuid
 from pathlib import Path
-
 import gradio as gr
-
 from rag.system import RAGSystem
-
 
 def create_gui():
     rag_system = RAGSystem()
@@ -55,7 +52,7 @@ def create_gui():
         except Exception as e:
             return get_current_documents(), f"Error removing document: {str(e)}"
 
-    def chat(
+    def chat_stream(
         message,
         history,
         user_id,
@@ -79,7 +76,10 @@ def create_gui():
         }
 
         history = history or []
-        response = rag_system.chat(
+        history.append({"role": "user", "content": message})  # Add the user message
+        history.append({"role": "assistant", "content": ""})  # Placeholder for bot response
+
+        response_generator = rag_system.chat(
             user_id=user_id,
             query=message,
             history=history,
@@ -89,56 +89,14 @@ def create_gui():
             keyword_weight=keyword_weight,
         )
 
-        answer_content = (
-            response["answer"].content
-            if hasattr(response["answer"], "content")
-            else str(response["answer"])
-        )
-        sources = [
-            doc.metadata.get("source", "Unknown")
-            for doc in response["source_documents"]
-        ]
-
-        retrieved_context = response.get("context", "No context retrieved.")
-        debug_info = (
-            f"Retrieved Context:\n{retrieved_context}\n\n"
-            f"Sources:\n" + "\n".join(f"- {source}" for source in sources)
-        )
-
-        if response.get("context"):
-            context_preview = (
-                f"{response['context'][:500]}..."
-                if len(response["context"]) > 500
-                else response["context"]
-            )
-            history.append(
-                {"role": "system", "content": f"Context:\n{context_preview}"}
-            )
-
-        history.extend(
-            [
-                {"role": "user", "content": message},
-                {"role": "assistant", "content": answer_content},
-            ]
-        )
-
-        if sources:
-            history.append(
-                {
-                    "role": "system",
-                    "content": "\nSources:\n"
-                    + "\n".join(f"- {source}" for source in sources),
-                }
-            )
-
-        return "", history, user_id, debug_info
+        for partial_response in response_generator:
+            history[-1]["content"] += partial_response  # Append to the last assistant message
+            yield history
 
     with gr.Blocks() as demo:
         gr.Markdown("# SemGPT Chatbot Interface")
         gr.Markdown("Copyright (c) SemAI 2024. Work in progress.")
-        gr.Markdown(
-            "*SemGPT can make mistakes. Please verify the information before using it.*"
-        )
+        gr.Markdown("*SemGPT can make mistakes. Please verify the information before using it.*")
 
         with gr.Row():
             with gr.Column(scale=2):
@@ -229,10 +187,13 @@ def create_gui():
             keyword_weight,
         ]
 
-        chat_outputs = [msg, chatbot, user_id, debug_info_display]
+        chat_outputs = chatbot
 
-        send.click(chat, inputs=chat_inputs, outputs=chat_outputs)
-        msg.submit(chat, inputs=chat_inputs, outputs=chat_outputs)
+        send.click(chat_stream, inputs=chat_inputs, outputs=chat_outputs)
+        msg.submit(chat_stream, inputs=chat_inputs, outputs=chat_outputs)
+
+        send.click(lambda *args: "", inputs=[], outputs=[msg])  # Clear the input box after sending
+        msg.submit(lambda *args: "", inputs=[], outputs=[msg])
 
         add_pdf_btn.click(
             add_document,

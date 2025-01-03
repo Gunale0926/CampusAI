@@ -321,9 +321,9 @@ class RAGSystem:
 
     def chat(
         self, user_id: str, query: str, history: Optional[List[Dict]] = None, **kwargs
-    ) -> Dict:
+    ) -> str:
         """
-        Handles chat interface, selecting the appropriate retrieval method.
+        Handles chat interface with streaming output, yielding responses incrementally.
         """
         formatted_history = self.format_chat_history(history or [])
         context, source_docs = self.get_relevant_context(query)
@@ -335,7 +335,11 @@ class RAGSystem:
             user_query=query,
         )
 
-        response = self.llm.invoke(prompt)
+        # Streamed response handling
+        response_generator = self.llm.stream(prompt)
+
+        for partial_response in response_generator:
+            yield partial_response.content  # Yield content as it is generated
 
         # Include retrieved context in debugging info
         debug_info = {
@@ -344,10 +348,5 @@ class RAGSystem:
             "prompt": prompt,
         }
 
-        return {
-            "answer": response,
-            "source_documents": source_docs,
-            "context": context,
-            "prompt": prompt,
-            "debug_info": debug_info,
-        }
+        return debug_info
+
