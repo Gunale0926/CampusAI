@@ -42,10 +42,10 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
 ## Sprint 3: Advanced Retrieval Features
 ### Technical Tasks
 - [ ] Enhanced Retrieval System
-  - [ ] Enhance determination of retrieval algorithm (semantic vs. keyword)
   - [ ] Add source document tracking
   - [ ] Implement page/section reference
   - [x] Create relevance scoring
+  - [ ] Integrate custom classifier to determine the best retrieval algorithm
 - [ ] Caching System (TBD)
   - [ ] Implement LRU cache
   - [ ] Add cache invalidation
@@ -65,6 +65,7 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
 - [ ] Usability Features
   - [x] Add clipboard integration
   - [ ] Implement keyboard shortcuts
+  - [ ] Add suggested user prompting
   - [ ] Add message threading (TBD)
 - [ ] Real-time Features
   - [ ] Implement WebSocket (TBD)
@@ -99,9 +100,10 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
 ## Sprint 7: Integration & Deployment
 ### Technical Tasks
 - [ ] Deployment
+  - [ ] Complete data cleansing pipeline
   - [ ] Create Docker compose setup
   - [ ] Add Kubernetes manifests (TBD)
-  - [ ] Implement CI/CD pipeline
+  - [ ] Implement CI/CD pipeline (TBD)
 - [ ] Integration
   - [ ] Create REST API (TBD)
   - [ ] Add function calling system
