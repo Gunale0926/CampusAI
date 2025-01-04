@@ -6,7 +6,7 @@ data/
 .venv/
 .idea/
 .gradio/
-tools/crawler_data
-tools/crawler.log
+tools/tmp_data
+tools/auto_cleaning_log.txt
 tools/sem_data.txt
 tools/rickys_sem_data.txt

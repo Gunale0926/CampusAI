@@ -8,7 +8,10 @@ import requests
 from tqdm import tqdm
 
 logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+    filename="auto_cleaning_log.txt",
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    filemode="a",
 )
 logger = logging.getLogger(__name__)
 
@@ -54,6 +57,7 @@ def validate_directories(input_dir: Path, output_dir: Path) -> None:
         PermissionError: If output directory can't be created
     """
     if not input_dir.exists():
+        logger.error(f"Input directory not found: {input_dir}")
         raise FileNotFoundError(f"Input directory not found: {input_dir}")
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -69,7 +73,10 @@ def get_text_files(directory: Path) -> List[Path]:
     Returns:
         List[Path]: List of paths to text files
     """
-    return list(directory.glob("*.txt"))
+    logger.debug(f"Searching for text files in directory: {directory}")
+    text_files = list(directory.glob("*.txt"))
+    logger.info(f"Found {len(text_files)} text file(s) in {directory}")
+    return text_files
 
 
 def call_ollama_api(text: str) -> str:
@@ -101,6 +108,7 @@ def call_ollama_api(text: str) -> str:
         return result.get("response", "").strip()
 
     except requests.exceptions.RequestException as e:
+        logger.error(f"Failed to call Ollama API: {e}")
         raise OllamaAPIError(f"Failed to call Ollama API: {str(e)}")
 
 
@@ -112,18 +120,22 @@ def process_file(input_file: Path, output_dir: Path) -> None:
         input_file (Path): Input file path
         output_dir (Path): Output directory path
     """
+    logger.info(f"Processing file: {input_file}")
+
     try:
         with open(input_file, "r", encoding="utf-8") as f:
             text = f.read()
+            logger.debug(f"Read text from {input_file}")
 
         cleaned_text = call_ollama_api(text)
 
         output_file = output_dir / f"cleaned_{input_file.name}"
         with open(output_file, "w", encoding="utf-8") as f:
             f.write(cleaned_text)
+        logger.info(f"Cleaned text written to {output_file}")
 
     except Exception as e:
-        logger.error(f"Error processing file {input_file}: {str(e)}")
+        logger.error(f"Error processing file {input_file}: {e}")
 
 
 def main():

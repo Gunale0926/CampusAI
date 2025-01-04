@@ -72,6 +72,12 @@ CampusAI is a blend of cutting-edge large language models, semantic search techn
 3. **Debugging**:  
    - View retrieved contexts, sources, and system responses for better insights.
 
+4. **Automatic Data Processing Pipeline**:  
+   To process data automatically from a website, use the provided script as follows:
+   ```bash
+   python tools/auto_cleaning.py "https://example.com" tmp_data "data.txt"
+   ```
+
 ---
 
 ## Contributions

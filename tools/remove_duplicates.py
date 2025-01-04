@@ -1,6 +1,14 @@
-import os
-import hashlib
 import argparse
+import hashlib
+import logging
+import os
+
+logging.basicConfig(
+    filename="auto_cleaning_log.txt",
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    filemode="a",
+)
 
 
 def get_file_hash(file_path):
@@ -15,7 +23,7 @@ def get_file_hash(file_path):
 
 def remove_duplicates(directory):
     if not os.path.isdir(directory):
-        print(f"The path {directory} is not a valid directory.")
+        logging.error(f"The path {directory} is not a valid directory.")
         return
 
     hashes = {}
@@ -32,16 +40,16 @@ def remove_duplicates(directory):
                 file_hash = get_file_hash(file_path)
 
                 if file_hash in hashes:
-                    print(f"Duplicate found: {file_path} (removing)...")
+                    logging.info(f"Duplicate found: {file_path} (removing)...")
                     os.remove(file_path)
                     files_removed += 1
                 else:
                     hashes[file_hash] = file_path
 
             except Exception as e:
-                print(f"Error processing {file_path}: {e}")
+                logging.error(f"Error processing {file_path}: {e}")
 
-    print(f"Removed {files_removed} duplicate files.")
+    logging.info(f"Removed {files_removed} duplicate files.")
 
 
 if __name__ == "__main__":

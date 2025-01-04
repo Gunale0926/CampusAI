@@ -14,6 +14,16 @@ from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+log_file = "auto_cleaning_log.txt"
+if os.path.exists(log_file):
+    os.remove(log_file)
+
+logging.basicConfig(
+    filename=log_file,
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+)
+
 
 class WebCrawler:
     def __init__(self, base_url: str, output_dir: str):
@@ -21,18 +31,9 @@ class WebCrawler:
         self.base_domain = urlparse(base_url).netloc
         self.output_dir = Path(output_dir)
         self.visited_urls: Set[str] = set()
-        self.setup_logging()
         self.setup_session()
 
         self.output_dir.mkdir(parents=True, exist_ok=True)
-
-    def setup_logging(self):
-        """Configure logging for the crawler"""
-        logging.basicConfig(
-            level=logging.INFO,
-            format="%(asctime)s - %(levelname)s - %(message)s",
-            handlers=[logging.FileHandler("crawler.log"), logging.StreamHandler()],
-        )
 
     def setup_session(self):
         """Configure requests session with retries and headers"""
@@ -81,7 +82,6 @@ class WebCrawler:
                 with open(filepath, "wb") as f:
                     f.write(content)
             else:
-                # Save as text file
                 with open(filepath, "w", encoding="utf-8") as f:
                     if content_type == "html":
                         soup = BeautifulSoup(content, "html.parser")

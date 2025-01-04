@@ -1,7 +1,16 @@
+import logging
+import mimetypes
 import os
 import sys
-import mimetypes
+
 import pymupdf
+
+logging.basicConfig(
+    filename="auto_cleaning_log.txt",
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    filemode="a",
+)
 
 
 def extract_text_from_pdf(pdf_path):
@@ -14,7 +23,7 @@ def extract_text_from_pdf(pdf_path):
             text += page.get_text("text")
         return text
     except Exception as e:
-        print(f"Error extracting text from PDF {pdf_path}: {e}")
+        logging.error(f"Error extracting text from PDF {pdf_path}: {e}")
         return ""
 
 
@@ -34,24 +43,28 @@ def extract_data(input_directory, output_file):
                         ) as infile:
                             content = infile.read()
                             outfile.write(content + "\n")
-                        print(f"Successfully added text content from {file_path}")
+                        logging.info(
+                            f"Successfully added text content from {file_path}"
+                        )
 
                     except Exception as e:
-                        print(f"Error reading text file {file_path}: {e}")
+                        logging.error(f"Error reading text file {file_path}: {e}")
 
                 elif mime_type == "application/pdf":
                     text_content = extract_text_from_pdf(file_path)
                     if text_content:
                         outfile.write(text_content + "\n")
-                    print(f"Successfully added text content from PDF {file_path}")
+                    logging.info(
+                        f"Successfully added text content from PDF {file_path}"
+                    )
 
                 else:
-                    print(f"Skipping unsupported file {file_path}")
+                    logging.warning(f"Skipping unsupported file {file_path}")
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        print("Usage: python combine_files.py <input_directory> <output_file>")
+        logging.error("Usage: python combine_files.py <input_directory> <output_file>")
     else:
         input_directory = sys.argv[1]
         output_file = sys.argv[2]
