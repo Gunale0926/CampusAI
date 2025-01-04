@@ -16,7 +16,7 @@ from urllib3.util.retry import Retry
 
 
 class WebCrawler:
-    def __init__(self, base_url: str, output_dir: str = "crawler_data"):
+    def __init__(self, base_url: str, output_dir: str):
         self.base_url = base_url
         self.base_domain = urlparse(base_url).netloc
         self.output_dir = Path(output_dir)
@@ -157,14 +157,15 @@ class WebCrawler:
 
 
 def main():
-    if len(sys.argv) != 2:
-        print("Usage: python web_crawler.py <url>")
+    if len(sys.argv) != 3:
+        print("Usage: python web_crawler.py <url> <output_directory>")
         sys.exit(1)
 
     url = sys.argv[1]
+    output_dir = sys.argv[2]
 
     try:
-        crawler = WebCrawler(url)
+        crawler = WebCrawler(url, output_dir)
         crawler.crawl()
     except KeyboardInterrupt:
         logging.info("Crawler stopped by user")

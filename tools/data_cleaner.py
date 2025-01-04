@@ -16,10 +16,17 @@ OLLAMA_BASE_URL = "http://localhost:11434"
 MODEL_NAME = "llama3.1"
 
 CLEANING_PROMPT = """
-Your task is to try to clean up a texts scrapped off a web page for my LLM’s RAG system. Delete menu choices from the webpage that are usually at the beginning of the text. You can delete anything before the first meaningful sentence and the line before it. However, maintain any meaningful metadata you encounter, such as a date like “Friday, October 4”. If encountering “Read More”, delete it and the irrelevant information after it. At the end of the whole text, delete the footer portion about the school’s location and other irrelevant information.
+Your task is to clean up text scraped from a web page for use in my LLM’s RAG system. Follow these instructions carefully:
 
-Delete any text that matches “Please follow this link for broadcasts and more information” that is irrelevant to the main text. Delete any text that matches “RSS Feeds”, “Subscribe to Alerts” and “REGISTER”. If you encounter “In This Section”, delete it along with everything under it stoping only after seeing a full sentence. If there is text in all caps before that first sentence, don’t delete it either. Note that irrelevant information may be broken across multiple lines, it that case, delete them, if it is relevant information broken, merge them together into a single line. Unless fitting any instructions above, not directly edit text or summarize, only delete text. If a file mostly consists of useless information, simply return nothing.
-Provide only the cleaned text without any explanations or additional comments.
+1. Delete menu items or navigation options typically found at the beginning of the text.
+2. Delete anything before the first meaningful sentence, including the line immediately preceding it. Retain meaningful metadata such as dates (e.g., “Friday, October 4”).
+3. Delete lines containing “Read More” and any irrelevant information that follows. Remove any occurrences of “Please follow this link for broadcasts and more information,” “RSS Feeds,” “Subscribe to Alerts,” and “REGISTER.”
+4. If encountering “In This Section,” delete it and everything below it until the first complete sentence is found.
+5. Do not delete text written in all caps before the first meaningful sentence.
+6. Remove footer sections, including information about the school’s location or other irrelevant data typically found at the end of the text.
+7. If relevant information spans multiple lines, merge it into a single line. Conversely, delete irrelevant information across multiple lines entirely.
+8. If the file consists mostly of irrelevant information, return nothing.
+9. Provide only the cleaned text without explanations, summaries, or comments.
 
 Here is the text to clean:
 
