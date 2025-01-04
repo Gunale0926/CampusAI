@@ -321,10 +321,7 @@ class RAGSystem:
 
     def chat(
         self, user_id: str, query: str, history: Optional[List[Dict]] = None, **kwargs
-    ) -> str:
-        """
-        Handles chat interface with streaming output, yielding responses incrementally.
-        """
+    ):
         formatted_history = self.format_chat_history(history or [])
         context, source_docs = self.get_relevant_context(query)
 
@@ -335,18 +332,16 @@ class RAGSystem:
             user_query=query,
         )
 
-        # Streamed response handling
         response_generator = self.llm.stream(prompt)
+        final_response = ""
 
         for partial_response in response_generator:
-            yield partial_response.content  # Yield content as it is generated
+            final_response += partial_response.content
+            yield partial_response.content
 
-        # Include retrieved context in debugging info
         debug_info = {
             "retrieved_context": context,
             "source_documents": [doc.page_content for doc in source_docs],
             "prompt": prompt,
         }
-
-        return debug_info
-
+        print(json.dumps(debug_info, indent=2))

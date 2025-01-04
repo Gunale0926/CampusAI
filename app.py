@@ -5,6 +5,7 @@ from pathlib import Path
 import gradio as gr
 from rag.system import RAGSystem
 
+
 def create_gui():
     rag_system = RAGSystem()
 
@@ -77,7 +78,9 @@ def create_gui():
 
         history = history or []
         history.append({"role": "user", "content": message})  # Add the user message
-        history.append({"role": "assistant", "content": ""})  # Placeholder for bot response
+        history.append(
+            {"role": "assistant", "content": ""}
+        )  # Placeholder for bot response
 
         response_generator = rag_system.chat(
             user_id=user_id,
@@ -90,13 +93,17 @@ def create_gui():
         )
 
         for partial_response in response_generator:
-            history[-1]["content"] += partial_response  # Append to the last assistant message
+            history[-1]["content"] += (
+                partial_response
+            )
             yield history
 
     with gr.Blocks() as demo:
-        gr.Markdown("# SemGPT Chatbot Interface")
+        gr.Markdown("# SemGPT Demo")
         gr.Markdown("Copyright (c) SemAI 2024. Work in progress.")
-        gr.Markdown("*SemGPT can make mistakes. Please verify the information before using it.*")
+        gr.Markdown(
+            "*SemGPT can make mistakes. Please verify the information before using it.*"
+        )
 
         with gr.Row():
             with gr.Column(scale=2):
@@ -164,15 +171,6 @@ def create_gui():
                     text_upload = gr.File(label="Upload Text", file_types=[".txt"])
                     add_text_btn = gr.Button("Add Text")
 
-            with gr.Column(scale=1):
-                gr.Markdown("## Debugging Information")
-                debug_info_display = gr.Textbox(
-                    label="Debugging Info",
-                    interactive=False,
-                    lines=15,
-                    value="No debug info available.",
-                )
-
         chat_inputs = [
             msg,
             chatbot,
@@ -192,18 +190,18 @@ def create_gui():
         send.click(chat_stream, inputs=chat_inputs, outputs=chat_outputs)
         msg.submit(chat_stream, inputs=chat_inputs, outputs=chat_outputs)
 
-        send.click(lambda *args: "", inputs=[], outputs=[msg])  # Clear the input box after sending
+        send.click(lambda *args: "", inputs=[], outputs=[msg])
         msg.submit(lambda *args: "", inputs=[], outputs=[msg])
-
-        add_pdf_btn.click(
-            add_document,
-            inputs=[pdf_upload, gr.Textbox(value="pdf", visible=False)],
-            outputs=[docs_table, status_msg],
-        )
 
         add_text_btn.click(
             add_document,
             inputs=[text_upload, gr.Textbox(value="text", visible=False)],
+            outputs=[docs_table, status_msg],
+        )
+
+        add_pdf_btn.click(
+            add_document,
+            inputs=[pdf_upload, gr.Textbox(value="pdf", visible=False)],
             outputs=[docs_table, status_msg],
         )
 

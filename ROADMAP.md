@@ -8,15 +8,15 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
 - As a user, I want broader document support for comprehensive knowledge integration
 
 ### Technical Tasks
-- [ ] Add support for more document types
+- [x] Add support for more document types
 - [x] Web Data Integration
   - [x] Build modular web crawler
   - [x] Implement rate-limiting and politeness policies
   - [x] Add URL validation and filtering
-- [ ] Advanced Document Processing
+- [x] Advanced Document Processing
   - [x] Implement semantic chunking
-  - [ ] Add document structure detection
-  - [ ] Create preprocessing pipeline
+  - [x] Add document structure detection
+  - [x] Create preprocessing pipeline
 
 ## Sprint 2: Reinforcement Learning from Human Feedback
 ### User Stories
@@ -42,13 +42,15 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
 ## Sprint 3: Advanced Retrieval Features
 ### Technical Tasks
 - [ ] Enhanced Retrieval System
+  - [ ] Enhance determination of retrieval algorithm (semantic vs. keyword)
   - [ ] Add source document tracking
   - [ ] Implement page/section reference
-  - [ ] Create relevance scoring
+  - [x] Create relevance scoring
 - [ ] Caching System (TBD)
   - [ ] Implement LRU cache
   - [ ] Add cache invalidation
   - [ ] Create cache analytics
+- [ ] Implement Speculative Decoding
 
 ## Sprint 4: UI/UX Enhancement
 ### User Stories
@@ -66,7 +68,7 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
   - [ ] Add message threading (TBD)
 - [ ] Real-time Features
   - [ ] Implement WebSocket (TBD)
-  - [ ] Add typing indicators
+  - [x] Implement token streaming
 
 ## Sprint 5: Advanced Chat Features
 ### Technical Tasks
