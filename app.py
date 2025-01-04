@@ -93,9 +93,7 @@ def create_gui():
         )
 
         for partial_response in response_generator:
-            history[-1]["content"] += (
-                partial_response
-            )
+            history[-1]["content"] += partial_response
             yield history
 
     with gr.Blocks() as demo:

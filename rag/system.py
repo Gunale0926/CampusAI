@@ -14,6 +14,7 @@ from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_community.vectorstores import FAISS
 from langchain_ollama import ChatOllama
 from langchain_ollama.embeddings import OllamaEmbeddings
+from fuzzywuzzy import process
 
 
 @dataclass
@@ -54,7 +55,6 @@ class RAGSystem:
 
         self._setup_prompts()
 
-        # Load spaCy model for semantic chunking
         self.nlp = spacy.load("en_core_web_sm")
 
     def _initialize_vector_store(self) -> FAISS:
@@ -236,7 +236,7 @@ class RAGSystem:
     def keyword_search(self, query: str) -> List[str]:
         """
         Perform a keyword search on the loaded documents.
-        Extracts a chunk of 150 characters before and after each match.
+        Fallback to fuzzy search if no results are found.
         """
         results = []
         keywords = self.extract_keywords(query)
@@ -263,7 +263,25 @@ class RAGSystem:
                 print(f"Error reading document {doc_id}: {e}")
 
         if not results:
-            print("No results found for keyword search.")
+            print("No results found for keyword search. Switching to fuzzy search.")
+            results = self.fuzzy_search(query)
+        return results
+
+    def fuzzy_search(self, query: str) -> List[str]:
+        """
+        Perform a fuzzy search on the loaded documents.
+        """
+        results = []
+        for doc_id, doc_info in self.documents.items():
+            try:
+                with open(doc_info.path, "r") as file:
+                    text = file.read()
+                    best_matches = process.extract(query, text.splitlines(), limit=5)
+                    for match, score in best_matches:
+                        if score > 75:  # Threshold for fuzzy match
+                            results.append(match)
+            except Exception as e:
+                print(f"Error reading document {doc_id}: {e}")
         return results
 
     def extract_keywords(self, query: str) -> List[str]:
@@ -273,6 +291,22 @@ class RAGSystem:
         doc = self.nlp(query)
         keywords = [token.text for token in doc if token.is_alpha and not token.is_stop]
         return keywords
+
+    def get_relevant_context(self, query: str) -> Tuple[str, List[Document]]:
+        """
+        Determines the search method and retrieves relevant context.
+        """
+        search_method = self.decide_search_method(query)
+
+        if search_method == "semantic":
+            chunks = self.semantic_chunking(query)
+        else:
+            chunks = self.keyword_search(query)
+
+        context = "\n\n".join(chunks)
+        documents = [Document(page_content=chunk) for chunk in chunks]
+
+        return context, documents
 
     def semantic_chunking(self, text: str) -> List[str]:
         """
@@ -292,22 +326,6 @@ class RAGSystem:
         ):
             return "keyword"
         return "semantic"
-
-    def get_relevant_context(self, query: str) -> Tuple[str, List[Document]]:
-        """
-        Determines the search method and retrieves relevant context.
-        """
-        search_method = self.decide_search_method(query)
-
-        if search_method == "semantic":
-            chunks = self.semantic_chunking(query)
-        else:
-            chunks = self.keyword_search(query)
-
-        context = "\n\n".join(chunks)
-        documents = [Document(page_content=chunk) for chunk in chunks]
-
-        return context, documents
 
     def format_chat_history(self, history: List[Dict]) -> str:
         """
