@@ -39,18 +39,27 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
   - [ ] Add model validation metrics
   - [ ] Create A/B testing framework
 
-## Sprint 3: Advanced Retrieval Features
+## Sprint 3: Advanced Retrieval Features and Optimizations
 ### Technical Tasks
+- [ ] **Improve and Expand Data Quality**
+  - [ ] System Telemetry Gathering (getting to 10k queries)
+  - [ ] Add Public Data Sources
+  - [ ] Improve Data Cleansing
 - [ ] Enhanced Retrieval System
   - [ ] Add source document tracking
   - [ ] Implement page/section reference
   - [x] Create relevance scoring
-  - [ ] Integrate custom classifier to determine the best retrieval algorithm
-- [ ] Caching System (TBD)
+  - [ ] Improve Algorithm Determination
+    - [ ] **Use LLM as Classifier Agent** (for now, see Few Shots and saving top keywords to database)
+    - [ ] Integrate Custom Classifier
+      - [ ] Manually Create 10k Query Data Set (5k for training, 2.5k for validation, 2.5k for evaluation)
+- [ ] **Chat History Optimization** (history summarization)
+- [ ] Caching System
   - [ ] Implement LRU cache
   - [ ] Add cache invalidation
   - [ ] Create cache analytics
 - [ ] Implement Speculative Decoding
+- [ ] Implement Evaluation System
 
 ## Sprint 4: UI/UX Enhancement
 ### User Stories
@@ -76,14 +85,16 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
 - [ ] Context Management
   - [ ] Implement sliding context window
   - [ ] Add relevance scoring
-  - [ ] Create context pruning
+  - [ ] Create context pruning (events, etc.)
 - [ ] Query System
   - [ ] Build template engine
   - [ ] Add template customization
   - [ ] Implement query optimization
+- [ ] Real World Integration
 
 ## Sprint 6: Security & Performance
 ### Technical Tasks
+- [ ] Full Tech Stack Upgrade
 - [ ] Authentication System (TBD)
   - [ ] Implement JWT authentication
   - [ ] Add role-based access
