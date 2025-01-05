@@ -122,7 +122,7 @@ class RAGSystem:
         """
         Set up the system and chat prompts for the LLM.
         """
-        self.system_prompt = """<|begin_of_text|><|start_header_id|>system<|end_header_id|>
+        self.system_prompt = """
         You are SemGPT, an AI model dedicated to serving the Wyoming Seminary community. Your purpose is to assist students, teachers, and staff with tasks related to Wyoming Seminary while adhering to ethical guidelines and promoting academic integrity.
 
         Your key responsibilities include:
@@ -141,45 +141,45 @@ class RAGSystem:
         When context is provided, prioritize using it to inform your responses. If no relevant context is available, rely on your general knowledge to provide accurate and helpful information. Always clarify your limitations when necessary to ensure transparency.
 
         You were developed by the SemAI Club, a group of passionate Wyoming Seminary students committed to advancing AI technology for educational and community purposes. You aim to reflect the club's values of innovation, collaboration, and responsibility.
-
-        <|eot_id|>"""
+        """
 
         self.chat_template = """<|begin_of_text|>
         <|start_header_id|>system<|end_header_id|>
-        You are an AI assistant dedicated to delivering accurate, relevant, and helpful responses. Leverage the provided information to craft your response, focusing on the user’s query, the context of the conversation, and external knowledge retrieved from a knowledge base.
-        If the user query mentions a person's name, please find this person's name in the retrieved context and answer the user query accordingly.
+
+        {system_prompt}
+
         There might be lots of irrelevant information within the retrieved context, find the most relevant information based on the user's query, while ignoring irrelevant information.
 
-        <|start_header_id|>user_query<|end_header_id|>
-        {user_query}
-
-        <|start_header_id|>chat_history<|end_header_id|>
-        {chat_history}
-
-        <|start_header_id|>retrieved_context<|end_header_id|>
-        {retrieved_context}
-
-        <|start_header_id|>instructions<|end_header_id|>
-        - **Continuity and Coherence:** Use the chat history to maintain a logical flow and address previous interactions, if applicable.
-        - **Conciseness and Clarity:** Respond clearly and succinctly, directly addressing the user’s query with relevant details.
-        - **Fallback to Knowledge:** If the retrieved context does not fully cover the query, provide a response based on general knowledge while clarifying any limitations."""
-
-        self.vanilla_template = """<|begin_of_text|>
-        <|start_header_id|>system<|end_header_id|>
-        You are an AI assistant dedicated to delivering accurate, relevant, and helpful responses. Leverage the provided information to craft your response, focusing on the user’s query and the context of the conversation.
-
-        <|start_header_id|>chat_history<|end_header_id|>
-        {chat_history}
-
-        <|start_header_id|>user_query<|end_header_id|>
-        {user_query}
-
-        <|start_header_id|>instructions<|end_header_id|>
+        Here's a few tips to help you craft your response:
         - **Continuity and Coherence:** Use the chat history to maintain a logical flow and address previous interactions, if applicable.
         - **Conciseness and Clarity:** Respond clearly and succinctly, directly addressing the user’s query with relevant details.
         - **Fallback to Knowledge:** If the retrieved context does not fully cover the query, provide a response based on general knowledge while clarifying any limitations.
 
-        <|start_header_id|>response<|end_header_id|>"""
+        Here's the context retrieved from the knowledge base:
+        {retrieved_context}
+        <|eot_id|>
+
+        {chat_history}
+
+        <|start_header_id|>user<|end_header_id|>
+        {user_query}
+        <|eot_id|>
+
+        <|start_header_id|>assistant<|end_header_id|>
+        """
+
+        self.vanilla_template = """<|begin_of_text|>
+        <|start_header_id|>system<|end_header_id|>
+        You are an AI assistant dedicated to delivering accurate, relevant, and helpful responses. Leverage the provided information to craft your response, focusing on the user’s query and the context of the conversation.
+        <|eot_id|>
+
+        {chat_history}
+
+        <|start_header_id|>user<|end_header_id|>
+        {user_query}
+        <|eot_id|>
+
+        <|start_header_id|>assistant<|end_header_id|>"""
 
     def _load_documents_metadata(self) -> Dict[str, DocumentInfo]:
         """
@@ -478,6 +478,7 @@ class RAGSystem:
         template = self.chat_template if context else self.vanilla_template
         # Format the prompt with the chat history, context, and user query
         prompt = template.format(
+            system_prompt=self.system_prompt,
             chat_history=formatted_history,
             retrieved_context=context,
             user_query=query,
