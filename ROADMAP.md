@@ -54,6 +54,7 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
     - [ ] Integrate Custom Classifier
       - [ ] Manually Create 10k Query Data Set (5k for training, 2.5k for validation, 2.5k for evaluation)
 - [ ] **Chat History Optimization** (history summarization)
+- [ ] **BERT Integration (as nlp, etc.)**
 - [ ] Caching System
   - [ ] Implement LRU cache
   - [ ] Add cache invalidation
