@@ -145,26 +145,23 @@ class RAGSystem:
 
         self.chat_template = """<|begin_of_text|>
         <|start_header_id|>system<|end_header_id|>
-
         {system_prompt}
-
-        There might be lots of irrelevant information within the retrieved context, find the most relevant information based on the user's query, while ignoring irrelevant information.
-
-        Here's a few tips to help you craft your response:
-        - **Continuity and Coherence:** Use the chat history to maintain a logical flow and address previous interactions, if applicable.
-        - **Conciseness and Clarity:** Respond clearly and succinctly, directly addressing the user’s query with relevant details.
-        - **Fallback to Knowledge:** If the retrieved context does not fully cover the query, provide a response based on general knowledge while clarifying any limitations.
-
-        Here's the context retrieved from the knowledge base:
+        <|eot_id|>
+        
+        <|start_header_id|>retrieved_context<|end_header_id|>
         {retrieved_context}
         <|eot_id|>
-
+        
+        <|start_header_id|>chat_history<|end_header_id|>
+        History so far:
         {chat_history}
-
+        <|eot_id|>
+        
         <|start_header_id|>user<|end_header_id|>
+        Current Query:
         {user_query}
         <|eot_id|>
-
+        
         <|start_header_id|>assistant<|end_header_id|>
         """
 
@@ -352,15 +349,17 @@ class RAGSystem:
                     for match_id, start, end in matches:  # Iterate over the matches
                         span = doc[start:end]  # Get the matched span
                         # Extract a chunk of text around the matched keyword
-                        start_chunk = max(
-                            span.start_char - 50, 0
-                        )  # Reduced from 150 to 50
-                        end_chunk = min(
-                            span.end_char + 50, len(text)
-                        )  # Reduced from 150 to 50
-                        results.append(
-                            text[start_chunk:end_chunk]
-                        )  # Add the chunk to the results
+                        start_chunk = max(span.start_char - 200, 0)
+                        end_chunk = min(span.end_char + 150, len(text))
+
+                        # Ensure the chunk is strictly limited to 100 characters
+                        if end_chunk - start_chunk > 350:
+                            end_chunk = start_chunk + 350
+
+                        # Add the chunk to the results
+                        results.append(text[start_chunk:end_chunk])
+                        # Debugging information
+                        # print(f"Span: {span.start_char}-{span.end_char}, Chunk: {start_chunk}-{end_chunk}")
             except Exception as e:
                 print(
                     f"Error reading document {doc_id}: {e}"
