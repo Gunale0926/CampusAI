@@ -52,7 +52,7 @@ class RAGSystem:
         model_name: str = "llama3.1",
         embedding_model: str = "nomic-embed-text:v1.5",
         spacy_model_name: str = "en_core_web_sm",
-        summary_threshold: int = 3,  # Number of new messages before summarizing
+        summary_threshold: int = 5,  # Number of new messages before summarizing
     ):
         self.model_name = model_name
         self.data_dir = Path(data_dir)
@@ -84,6 +84,7 @@ class RAGSystem:
         self.nlp = spacy.load(
             spacy_model_name, disable=["ner", "parser"]
         )  # Disable unnecessary components
+        self.nlp.add_pipe("sentencizer")
         self.matcher = spacy.matcher.PhraseMatcher(
             self.nlp.vocab, attr="LOWER"
         )  # Case-insensitive matching
