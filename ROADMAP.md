@@ -53,14 +53,16 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
     - [ ] **Use LLM as Classifier Agent** (for now, see Few Shots and saving top keywords to database)
     - [ ] Integrate Custom Classifier
       - [ ] Manually Create 10k Query Data Set (5k for training, 2.5k for validation, 2.5k for evaluation)
+    - [ ] **BERT Integration** (see [BERT](https://github.com/google-research/bert))
+  - [ ] Implement [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) (TBD)
 - [ ] **Chat History Optimization** (history summarization)
-- [ ] **BERT Integration (as nlp, etc.)**
 - [ ] Caching System
   - [ ] Implement LRU cache
   - [ ] Add cache invalidation
   - [ ] Create cache analytics
-- [ ] Implement Speculative Decoding
+- [ ] Implement Speculative Decoding (see this [Google blog](https://research.google/blog/looking-back-at-speculative-decoding/))
 - [ ] Implement Evaluation System
+- [ ] Implement LazyGraphRAG (see this [Microsoft blog](https://www.microsoft.com/en-us/research/blog/lazygraphrag-setting-a-new-standard-for-quality-and-cost/))
 
 ## Sprint 4: UI/UX Enhancement
 ### User Stories
