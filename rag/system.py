@@ -30,80 +30,143 @@ class DocumentInfo:
     added_at: str  # Timestamp when the document was added
 
 
-class RAGSystem:
+class ChatSummary:
     """
-    Retrieval-Augmented Generation (RAG) system for querying information from documents.
+    Stores and manages the summarized chat history.
     """
 
+    summary: str  # Current summary of the chat history
+    message_count: int  # Number of messages processed
+    last_summary_count: int  # Message count when last summary was generated
+
+    def __init__(self):
+        self.summary = ""
+        self.message_count = 0
+        self.last_summary_count = 0
+
+
+class RAGSystem:
     def __init__(
         self,
-        data_dir: str = "data",  # Directory to store data
-        model_name: str = "llama3.1",  # Name of the LLM model
-        embedding_model: str = "nomic-embed-text:v1.5",  # Name of the embedding model
-        spacy_model_name: str = "en_core_web_sm",  # Name of the spaCy model
+        data_dir: str = "data",
+        model_name: str = "llama3.1",
+        embedding_model: str = "nomic-embed-text:v1.5",
+        spacy_model_name: str = "en_core_web_sm",
+        summary_threshold: int = 3,  # Number of new messages before summarizing
     ):
         self.model_name = model_name
         self.data_dir = Path(data_dir)
-        self.docs_dir = self.data_dir / "documents"  # Directory to store documents
-        self.index_path = self.data_dir / "faiss_index"  # Path to the FAISS index
-        self.docs_metadata_path = (
-            self.data_dir / "docs_metadata.json"
-        )  # Path to the document metadata
+        self.docs_dir = self.data_dir / "documents"
+        self.index_path = self.data_dir / "faiss_index"
+        self.docs_metadata_path = self.data_dir / "docs_metadata.json"
+        self.summary_threshold = summary_threshold
 
-        self.docs_dir.mkdir(
-            parents=True, exist_ok=True
-        )  # Create directories if they don't exist
-        self.documents = (
-            self._load_documents_metadata()
-        )  # Load metadata of existing documents
+        # Dictionary to store chat summaries for each user
+        self.chat_summaries: Dict[str, ChatSummary] = {}
 
-        self.embeddings = OllamaEmbeddings(
-            model=embedding_model
-        )  # Initialize the embedding model
-        # Initialize the text splitter
+        self.docs_dir.mkdir(parents=True, exist_ok=True)
+        self.documents = self._load_documents_metadata()
+
+        self.embeddings = OllamaEmbeddings(model=embedding_model)
         self.text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=1000,  # Size of each chunk
-            chunk_overlap=200,  # Overlap between chunks
-            separators=[
-                "\n\n",
-                "\n",
-                ".",
-                "!",
-                "?",
-                ",",
-                " ",
-                "",
-            ],  # Separators for splitting text
+            chunk_size=1000,
+            chunk_overlap=200,
+            separators=["\n\n", "\n", ".", "!", "?", ",", " ", ""],
+            length_function=len,  # Explicit length function for better accuracy
         )
 
-        self.vector_store = (
-            self._initialize_vector_store()
-        )  # Initialize the vector store
-        self.llm = self._initialize_llm()  # Initialize the LLM
+        self.vector_store = self._initialize_vector_store()
+        self.llm = self._initialize_llm()
 
-        self._setup_prompts()  # Set up the prompts for the LLM
+        self._setup_prompts()
 
-        self.nlp = spacy.load(spacy_model_name)  # Load the spaCy model
+        # Initialize spaCy with custom pipeline components
+        self.nlp = spacy.load(
+            spacy_model_name, disable=["ner", "parser"]
+        )  # Disable unnecessary components
         self.matcher = spacy.matcher.PhraseMatcher(
-            self.nlp.vocab
-        )  # Initialize PhraseMatcher for keyword search
+            self.nlp.vocab, attr="LOWER"
+        )  # Case-insensitive matching
+
+    def _generate_chat_summary(self, user_id: str, new_messages: List[Dict]) -> str:
+        """
+        Generate a summary of the chat history using the LLM.
+        """
+        if not new_messages:
+            return (
+                self.chat_summaries[user_id].summary
+                if user_id in self.chat_summaries
+                else ""
+            )
+
+        # Prepare the summarization prompt
+        current_summary = (
+            self.chat_summaries[user_id].summary
+            if user_id in self.chat_summaries
+            else ""
+        )
+        messages_text = "\n".join(
+            [f"{msg['role']}: {msg['content']}" for msg in new_messages]
+        )
+
+        summary_prompt = f"""
+        Previous conversation summary: {current_summary}
+
+        New messages to incorporate:
+        {messages_text}
+
+        Please provide a concise summary of the entire conversation, incorporating both the previous summary and new messages.
+        Focus on key points, questions asked, and important information shared.
+        """
+
+        # Generate new summary
+        response = self.llm.invoke(summary_prompt)
+        return response.content.strip()
+
+    def _update_chat_summary(self, user_id: str, messages: List[Dict]):
+        """
+        Update the chat summary for a user when necessary.
+        """
+        if user_id not in self.chat_summaries:
+            self.chat_summaries[user_id] = ChatSummary()
+
+        summary_obj = self.chat_summaries[user_id]
+        new_message_count = len(messages)
+
+        # Check if we need to generate a new summary
+        if new_message_count - summary_obj.last_summary_count >= self.summary_threshold:
+            new_messages = messages[summary_obj.last_summary_count :]
+            summary_obj.summary = self._generate_chat_summary(user_id, new_messages)
+            summary_obj.last_summary_count = new_message_count
+
+        summary_obj.message_count = new_message_count
 
     def _initialize_vector_store(self) -> FAISS:
         """
-        Initialize the FAISS vector store.
-        Loads from disk if it exists, otherwise creates a new one.
+        Initialize the FAISS vector store with error handling and validation.
         """
-        if self.index_path.exists():  # Check if an index already exists
-            # Load the index from disk
-            return FAISS.load_local(
-                str(self.index_path),
-                self.embeddings,
-                allow_dangerous_deserialization=True,  # Allow deserialization
-            )
-        # Create a new index if one doesn't exist
-        vector_store = FAISS.from_texts(["Initial empty index"], self.embeddings)
-        vector_store.save_local(str(self.index_path))  # Save the new index to disk
-        return vector_store
+        try:
+            if self.index_path.exists():
+                vector_store = FAISS.load_local(
+                    str(self.index_path),
+                    self.embeddings,
+                    allow_dangerous_deserialization=True,
+                )
+                # Validate the loaded index
+                if not hasattr(vector_store, "index") or vector_store.index is None:
+                    raise ValueError("Invalid or corrupted vector store")
+                return vector_store
+
+            vector_store = FAISS.from_texts(["Initial empty index"], self.embeddings)
+            vector_store.save_local(str(self.index_path))
+            return vector_store
+
+        except Exception as e:
+            print(f"Error initializing vector store: {e}")
+            # Create new index if loading fails
+            vector_store = FAISS.from_texts(["Initial empty index"], self.embeddings)
+            vector_store.save_local(str(self.index_path))
+            return vector_store
 
     def _initialize_llm(self, **kwargs) -> ChatOllama:
         """
@@ -466,40 +529,46 @@ class RAGSystem:
         Interact with the LLM in a chat-like manner.
         Retrieves relevant context and generates a response based on the query and history.
         """
-        formatted_history = self.format_chat_history(
-            history or []
-        )  # Format the chat history
-        context, source_docs = self.get_relevant_context(
-            query
-        )  # Get relevant context for the query
+        history = history or []
+        self._update_chat_summary(user_id, history)
 
-        # Use the chat template if context is found, otherwise use the vanilla template
+        # Get the current summary instead of full history
+        current_summary = (
+            self.chat_summaries[user_id].summary
+            if user_id in self.chat_summaries
+            else ""
+        )
+
+        # Get recent messages (last few messages for immediate context)
+        recent_messages = (
+            history[-3:] if history else []
+        )  # Keep last 3 messages for immediate context
+        formatted_recent = self.format_chat_history(recent_messages)
+
+        context, source_docs = self.get_relevant_context(query)
+
+        # Enhanced template that includes both summary and recent messages
         template = self.chat_template if context else self.vanilla_template
-        # Format the prompt with the chat history, context, and user query
         prompt = template.format(
             system_prompt=self.system_prompt,
-            chat_history=formatted_history,
+            chat_history=f"Conversation Summary:\n{current_summary}\n\nRecent Messages:\n{formatted_recent}",
             retrieved_context=context,
             user_query=query,
         )
 
-        response_generator = self.llm.stream(
-            prompt
-        )  # Generate a response stream from the LLM
+        response_generator = self.llm.stream(prompt)
         final_response = ""
 
-        for (
-            partial_response
-        ) in response_generator:  # Iterate over the partial responses in the stream
-            final_response += (
-                partial_response.content
-            )  # Add the partial response to the final response
-            yield partial_response.content  # Yield the partial response
+        for partial_response in response_generator:
+            final_response += partial_response.content
+            yield partial_response.content
 
-        # Debug information containing the context, source documents, and prompt
-        debug_info = {
-            "retrieved_context": context,
-            "source_documents": [doc.page_content for doc in source_docs],
-            "prompt": prompt,
-        }
-        print(json.dumps(debug_info, indent=2))  # Print the debug information
+        if kwargs.get("debug", False):
+            debug_info = {
+                "retrieved_context": context,
+                "source_documents": [doc.page_content for doc in source_docs],
+                "conversation_summary": current_summary,
+                "recent_messages": formatted_recent,
+                "prompt": prompt,
+            }
+            print(json.dumps(debug_info, indent=2))
