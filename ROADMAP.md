@@ -55,7 +55,7 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
       - [ ] Manually Create 10k Query Data Set (5k for training, 2.5k for validation, 2.5k for evaluation)
     - [ ] **BERT Integration** (see [BERT](https://github.com/google-research/bert))
   - [ ] Implement [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) (TBD)
-- [ ] **Chat History Optimization** (history summarization)
+- [x] Chat History Optimization (history summarization)
 - [ ] Caching System
   - [ ] Implement LRU cache
   - [ ] Add cache invalidation
