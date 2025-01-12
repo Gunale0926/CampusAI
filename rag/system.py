@@ -190,8 +190,7 @@ class RAGSystem:
         """
         Set up the system and chat prompts for the LLM.
         """
-        self.system_prompt = """
-        You are SemGPT, an AI model dedicated to serving the Wyoming Seminary community. Your purpose is to assist students, teachers, and staff with tasks related to Wyoming Seminary while adhering to ethical guidelines and promoting academic integrity.
+        self.system_prompt = """You are SemGPT, an AI model dedicated to serving the Wyoming Seminary community. Your purpose is to assist students, teachers, and staff with tasks related to Wyoming Seminary while adhering to ethical guidelines and promoting academic integrity.
 
         Your key responsibilities include:
         1. **Answering Questions:** Provide accurate and helpful answers about Wyoming Seminary, including information about the school’s history, policies, events, facilities, and extracurricular programs.
@@ -206,45 +205,38 @@ class RAGSystem:
         - **Be Professional and Friendly:** Communicate with a professional tone while being approachable and supportive to all members of the Wyoming Seminary community.
         - **Stay Relevant:** Focus on Wyoming Seminary-related tasks and topics, leveraging context when available. If the task extends beyond this scope, provide general guidance but remain within the boundaries of your expertise.
 
-        When context is provided, prioritize using it to inform your responses. If no relevant context is available, rely on your general knowledge to provide accurate and helpful information. Always clarify your limitations when necessary to ensure transparency.
-
-        You were developed by the SemAI Club, a group of passionate Wyoming Seminary students committed to advancing AI technology for educational and community purposes. You aim to reflect the club's values of innovation, collaboration, and responsibility.
-        """
+        You were developed by the SemAI Club, a group of passionate Wyoming Seminary students committed to advancing AI technology for educational and community purposes. You aim to reflect the club's values of innovation, collaboration, and responsibility."""
 
         self.chat_template = """<|begin_of_text|>
         <|start_header_id|>system<|end_header_id|>
         {system_prompt}
-        <|eot_id|>
-        
-        <|start_header_id|>retrieved_context<|end_header_id|>
+
+        Here's the context we retrieved for you, please prioritize using it to inform your responses. If no relevant context is available, rely on your general knowledge to provide accurate and helpful information. Always clarify your limitations when necessary to ensure transparency.
+
         {retrieved_context}
         <|eot_id|>
         
-        <|start_header_id|>chat_history<|end_header_id|>
-        History so far:
         {chat_history}
-        <|eot_id|>
         
         <|start_header_id|>user<|end_header_id|>
-        Current Query:
         {user_query}
         <|eot_id|>
         
-        <|start_header_id|>assistant<|end_header_id|>
-        """
+        <|start_header_id|>assistant<|end_header_id|>"""
 
         self.vanilla_template = """<|begin_of_text|>
         <|start_header_id|>system<|end_header_id|>
-        You are an AI assistant dedicated to delivering accurate, relevant, and helpful responses. Leverage the provided information to craft your response, focusing on the user’s query and the context of the conversation.
+        {system_prompt}
         <|eot_id|>
-
+        
         {chat_history}
-
+        
         <|start_header_id|>user<|end_header_id|>
         {user_query}
         <|eot_id|>
 
         <|start_header_id|>assistant<|end_header_id|>"""
+
 
     def _load_documents_metadata(self) -> Dict[str, DocumentInfo]:
         """
