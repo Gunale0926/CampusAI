@@ -43,8 +43,8 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
 ### Technical Tasks
 - [ ] **Improve and Expand Data Quality**
   - [x] System Telemetry Gathering (getting to 10k queries)
-  - [ ] Add Public Data Sources
-  - [ ] Improve Data Cleansing
+  - [ ] Add Public Data (request data from school board)
+  - [ ] Improve Data Cleansing (consider using DeepSeek API)
 - [ ] Enhanced Retrieval System
   - [ ] Add source document tracking
   - [ ] Implement page/section reference
