@@ -7,9 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-import spacy
 from langchain.schema import Document
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain.text_splitter import CharacterTextSplitter
 from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_community.vectorstores import FAISS
 from langchain_ollama import ChatOllama
@@ -23,7 +22,6 @@ class DocumentInfo:
     """
     Stores metadata about a document.
     """
-
     id: str  # Unique identifier for the document
     name: str  # Original name of the document file
     type: str  # Type of document (e.g., "pdf", "txt")
@@ -36,7 +34,6 @@ class ChatSummary:
     """
     Stores and manages the summarized chat history.
     """
-
     summary: str  # Current summary of the chat history
     message_count: int  # Number of messages processed
     last_summary_count: int  # Message count when last summary was generated
@@ -53,7 +50,6 @@ class RAGSystem:
         data_dir: str = "data",
         model_name: str = "llama3.1",
         embedding_model: str = "nomic-embed-text:v1.5",
-        spacy_model_name: str = "en_core_web_sm",
         summary_threshold: int = 5,
     ):
         self.model_name = model_name
@@ -70,27 +66,16 @@ class RAGSystem:
         self.documents = self._load_documents_metadata()
 
         self.embeddings = OllamaEmbeddings(model=embedding_model)
-        self.text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=1000,
-            chunk_overlap=200,
-            separators=["\n\n", "\n", ".", "!", "?", ",", " ", ""],
-            length_function=len,  # Explicit length function for better accuracy
+        self.text_splitter = CharacterTextSplitter(
+            separator=" ",  # Split on spaces between words
+            chunk_size=500,  # Approximate number of characters
+            chunk_overlap=200,  # Overlap between chunks
         )
 
         self.vector_store = self._initialize_vector_store()
         self.llm = self._initialize_llm()
 
         self._setup_prompts()
-
-        # Initialize spaCy with custom pipeline components
-        self.nlp = spacy.load(
-            spacy_model_name, disable=["ner", "parser"]
-        )  # Disable unnecessary components
-        self.nlp.add_pipe("sentencizer")
-        self.matcher = spacy.matcher.PhraseMatcher(
-            self.nlp.vocab, attr="LOWER"
-        )  # Case-insensitive matching
-
         self.telemetry = rag.telemetry.TelemetryLogger(base_dir=self.data_dir / "telemetry")
 
     def _generate_chat_summary(self, user_id: str, new_messages: List[Dict]) -> str:
@@ -98,21 +83,10 @@ class RAGSystem:
         Generate a summary of the chat history using the LLM.
         """
         if not new_messages:
-            return (
-                self.chat_summaries[user_id].summary
-                if user_id in self.chat_summaries
-                else ""
-            )
+            return self.chat_summaries[user_id].summary if user_id in self.chat_summaries else ""
 
-        # Prepare the summarization prompt
-        current_summary = (
-            self.chat_summaries[user_id].summary
-            if user_id in self.chat_summaries
-            else ""
-        )
-        messages_text = "\n".join(
-            [f"{msg['role']}: {msg['content']}" for msg in new_messages]
-        )
+        current_summary = self.chat_summaries[user_id].summary if user_id in self.chat_summaries else ""
+        messages_text = "\n".join([f"{msg['role']}: {msg['content']}" for msg in new_messages])
 
         summary_prompt = f"""
         Previous conversation summary: {current_summary}
@@ -124,7 +98,6 @@ class RAGSystem:
         Focus on key points, questions asked, and important information shared.
         """
 
-        # Generate new summary
         response = self.llm.invoke(summary_prompt)
         return response.content.strip()
 
@@ -138,9 +111,8 @@ class RAGSystem:
         summary_obj = self.chat_summaries[user_id]
         new_message_count = len(messages)
 
-        # Check if we need to generate a new summary
         if new_message_count - summary_obj.last_summary_count >= self.summary_threshold:
-            new_messages = messages[summary_obj.last_summary_count :]
+            new_messages = messages[summary_obj.last_summary_count:]
             summary_obj.summary = self._generate_chat_summary(user_id, new_messages)
             summary_obj.last_summary_count = new_message_count
 
@@ -157,7 +129,6 @@ class RAGSystem:
                     self.embeddings,
                     allow_dangerous_deserialization=True,
                 )
-                # Validate the loaded index
                 if not hasattr(vector_store, "index") or vector_store.index is None:
                     raise ValueError("Invalid or corrupted vector store")
                 return vector_store
@@ -168,7 +139,6 @@ class RAGSystem:
 
         except Exception as e:
             print(f"Error initializing vector store: {e}")
-            # Create new index if loading fails
             vector_store = FAISS.from_texts(["Initial empty index"], self.embeddings)
             vector_store.save_local(str(self.index_path))
             return vector_store
@@ -178,13 +148,13 @@ class RAGSystem:
         Initialize the ChatOllama LLM.
         """
         default_params = {
-            "model": self.model_name,  # Name of the LLM model
-            "temperature": 0.2,  # Temperature for controlling randomness
-            "top_p": 0.2,  # Top-p sampling parameter
-            "top_k": 20,  # Top-k sampling parameter
+            "model": self.model_name,
+            "temperature": 0.2,
+            "top_p": 0.2,
+            "top_k": 20,
         }
-        default_params.update(kwargs)  # Update with any additional parameters
-        return ChatOllama(**default_params)  # Create and return the LLM object
+        default_params.update(kwargs)
+        return ChatOllama(**default_params)
 
     def _setup_prompts(self):
         """
@@ -211,10 +181,10 @@ class RAGSystem:
         <|start_header_id|>system<|end_header_id|>
         {system_prompt}
 
-        Here's the context we retrieved for you, please prioritize using it to inform your responses. If no relevant context is available, rely on your general knowledge to provide accurate and helpful information. Always clarify your limitations when necessary to ensure transparency.
+        Please prioritize using it to inform your responses. If no relevant context is available, rely on your general knowledge to provide accurate and helpful information. Always clarify your limitations when necessary to ensure transparency.
+        <|eot_id|>
 
         {retrieved_context}
-        <|eot_id|>
         
         {chat_history}
         
@@ -237,320 +207,168 @@ class RAGSystem:
 
         <|start_header_id|>assistant<|end_header_id|>"""
 
-
     def _load_documents_metadata(self) -> Dict[str, DocumentInfo]:
         """
         Load the metadata for all documents from a JSON file.
         """
-        if not self.docs_metadata_path.exists():  # Check if the metadata file exists
-            return {}  # Return an empty dictionary if no metadata file is found
+        if not self.docs_metadata_path.exists():
+            return {}
 
         try:
-            with open(
-                self.docs_metadata_path, "r"
-            ) as f:  # Open the metadata file for reading
-                data = json.load(f)  # Load the JSON data from the file
-                # Convert the loaded data into a dictionary of DocumentInfo objects
+            with open(self.docs_metadata_path, "r") as f:
+                data = json.load(f)
                 return {k: DocumentInfo(**v) for k, v in data.items()}
-        except Exception as e:  # Handle any exceptions during file loading
-            print(f"Error loading metadata: {e}")  # Print an error message
-            return {}  # Return an empty dictionary if an error occurred
+        except Exception as e:
+            print(f"Error loading metadata: {e}")
+            return {}
 
     def get_documents(self) -> List[Dict]:
         """
         Retrieve metadata for all documents in the system.
         """
-        return [
-            doc.__dict__ for doc in self.documents.values()
-        ]  # Return a list of document metadata
+        return [doc.__dict__ for doc in self.documents.values()]
 
     def add_document(self, file_path: str, doc_type: str):
         """
         Add a new document to the system.
-        Processes the document, splits it into chunks, and adds it to the vector store.
         """
-        doc_id = str(uuid.uuid4())  # Generate a unique ID for the document
-        file_name = Path(file_path).name  # Get the original name of the file
-        new_path = str(
-            self.docs_dir / f"{doc_id}_{file_name}"
-        )  # Create a new path for the document
+        doc_id = str(uuid.uuid4())
+        file_name = Path(file_path).name
+        new_path = str(self.docs_dir / f"{doc_id}_{file_name}")
 
         try:
-            shutil.copy2(
-                file_path, new_path
-            )  # Copy the document to the documents directory
-            chunks = self._load_document(
-                new_path, doc_id
-            )  # Load and split the document into chunks
+            shutil.copy2(file_path, new_path)
+            chunks = self._load_document(new_path, doc_id)
 
-            # Store the document metadata
             self.documents[doc_id] = DocumentInfo(
                 id=doc_id,
                 name=file_name,
                 type=doc_type,
                 path=new_path,
                 chunks=len(chunks),
-                added_at=time.strftime(
-                    "%Y-%m-%d %H:%M:%S"
-                ),  # Get the current timestamp
+                added_at=time.strftime("%Y-%m-%d %H:%M:%S"),
             )
-            self._save_documents_metadata()  # Save the updated document metadata
+            self._save_documents_metadata()
 
-            self.vector_store.add_documents(
-                chunks
-            )  # Add the document chunks to the vector store
-            self.vector_store.save_local(
-                str(self.index_path)
-            )  # Save the updated vector store
+            self.vector_store.add_documents(chunks)
+            self.vector_store.save_local(str(self.index_path))
         except Exception as e:
-            print(
-                f"Error adding document {file_path}: {e}"
-            )  # Print an error message if adding fails
+            print(f"Error adding document {file_path}: {e}")
 
     def remove_document(self, doc_id: str):
         """
         Remove a document from the system.
-        Deletes the document file and updates the vector store.
         """
-        if doc_id not in self.documents:  # Check if the document exists
-            raise ValueError(
-                f"Document {doc_id} not found"
-            )  # Raise an error if the document is not found
+        if doc_id not in self.documents:
+            raise ValueError(f"Document {doc_id} not found")
 
-        doc = self.documents.pop(
-            doc_id
-        )  # Remove the document from the documents dictionary
-        if Path(doc.path).exists():  # Check if the document file exists
-            os.remove(doc.path)  # Delete the document file
+        doc = self.documents.pop(doc_id)
+        if Path(doc.path).exists():
+            os.remove(doc.path)
 
-        self._save_documents_metadata()  # Save the updated document metadata
+        self._save_documents_metadata()
 
-        # Rebuild the vector store by reloading all documents except the removed one
         all_chunks = []
         for doc_id, doc in self.documents.items():
-            chunks = self._load_document(
-                doc.path, doc_id
-            )  # Load and split each remaining document
-            all_chunks.extend(chunks)  # Add the chunks to the list
+            chunks = self._load_document(doc.path, doc_id)
+            all_chunks.extend(chunks)
 
-        # Create a new vector store from the remaining documents
-        self.vector_store = FAISS.from_documents(
-            all_chunks or ["Initial empty index"], self.embeddings
-        )
-        self.vector_store.save_local(
-            str(self.index_path)
-        )  # Save the updated vector store
+        if not all_chunks:
+            # Create empty vector store if no documents remain
+            self.vector_store = FAISS.from_texts(["Initial empty index"], self.embeddings)
+        else:
+            # Create vector store from remaining documents
+            self.vector_store = FAISS.from_documents(all_chunks, self.embeddings)
+        self.vector_store.save_local(str(self.index_path))
 
     def _load_document(self, file_path: str, doc_id: str) -> List[Document]:
         """
         Load a document and split it into chunks.
         """
         try:
-            # Use PyPDFLoader for PDF files, TextLoader for other file types
-            loader = (
-                PyPDFLoader(file_path)
-                if file_path.endswith(".pdf")
-                else TextLoader(file_path)
-            )
-            documents = loader.load()  # Load the document
+            loader = PyPDFLoader(file_path) if file_path.endswith(".pdf") else TextLoader(file_path)
+            documents = loader.load()
 
             all_chunks = []
             for doc in documents:
-                text_chunks = self.text_splitter.split_text(
-                    doc.page_content
-                )  # Split the document into chunks
+                text_chunks = self.text_splitter.split_text(doc.page_content)
                 for chunk in text_chunks:
-                    all_chunks.append(
-                        Document(page_content=chunk)
-                    )  # Create Document objects for each chunk
+                    all_chunks.append(Document(page_content=chunk))
 
-            return all_chunks  # Return the list of chunks
+            return all_chunks
         except Exception as e:
-            print(
-                f"Error loading document {file_path}: {e}"
-            )  # Print an error message if loading fails
-            return []  # Return an empty list if an error occurred
+            print(f"Error loading document {file_path}: {e}")
+            return []
 
     def _save_documents_metadata(self):
         """
         Save the documents metadata to a JSON file.
         """
-        with open(
-            self.docs_metadata_path, "w"
-        ) as f:  # Open the metadata file for writing
-            # Convert the document metadata to a dictionary and save it as JSON
+        with open(self.docs_metadata_path, "w") as f:
             json.dump({k: v.__dict__ for k, v in self.documents.items()}, f)
 
-    def keyword_search(self, query: str) -> List[str]:
-        """
-        Perform a keyword search on the loaded documents using spaCy's PhraseMatcher.
-        Fallback to fuzzy search if no results are found.
-        """
-        results = []
-        keywords = self.extract_keywords(query)  # Extract keywords from the query
-        # Keywords to exclude from keyword search
-        excluded_keywords = ["Wyoming Seminary", "wyoming seminary", "sem", "Sem"]
+    def get_relevant_context(self, query: str, retrieval_params: Optional[Dict] = None) -> Tuple[str, List[Document]]:
+        """Separate function to handle document retrieval"""
+        if not self.documents:
+            return "", []
 
-        # Skip keyword search if the query contains excluded keywords
-        if any(excluded.lower() in query.lower() for excluded in excluded_keywords):
-            print("Keyword search skipped for excluded terms in query.")
-            return results
+        retrieval_config = {
+            "k": 5,
+            "fetch_k": 100,
+            "mmr_lambda": 0.7
+        }
+        if retrieval_params:
+            retrieval_config.update(retrieval_params)
 
-        # Create patterns for the PhraseMatcher
-        patterns = [self.nlp.make_doc(keyword) for keyword in keywords]
-        self.matcher.add("Keywords", patterns)  # Add the patterns to the matcher
+        retriever = self.vector_store.as_retriever(
+            search_type="mmr",
+            search_kwargs={
+                "k": retrieval_config["k"],
+                "fetch_k": retrieval_config["fetch_k"],
+                "lambda_mult": retrieval_config["mmr_lambda"],
+            },
+        )
 
-        for doc_id, doc_info in self.documents.items():  # Iterate over each document
-            try:
-                with open(doc_info.path, "r") as file:  # Open the document file
-                    text = file.read()  # Read the document text
-                    doc = self.nlp(text)  # Process the text with spaCy
-                    matches = self.matcher(doc)  # Find keyword matches in the document
-                    for match_id, start, end in matches:  # Iterate over the matches
-                        span = doc[start:end]  # Get the matched span
-                        # Extract a chunk of text around the matched keyword
-                        start_chunk = max(span.start_char - 200, 0)
-                        end_chunk = min(span.end_char + 150, len(text))
-
-                        # Ensure the chunk is strictly limited to 100 characters
-                        if end_chunk - start_chunk > 350:
-                            end_chunk = start_chunk + 350
-
-                        # Add the chunk to the results
-                        results.append(text[start_chunk:end_chunk])
-                        # Debugging information
-                        # print(f"Span: {span.start_char}-{span.end_char}, Chunk: {start_chunk}-{end_chunk}")
-            except Exception as e:
-                print(
-                    f"Error reading document {doc_id}: {e}"
-                )  # Print an error message if reading fails
-
-        self.matcher.remove("Keywords")  # Remove the patterns from the matcher
-
-        if not results:  # If no results were found using keyword search
-            print("No results found for keyword search. Switching to fuzzy search.")
-            results = self.fuzzy_search(query)  # Perform fuzzy search
-        return results
-
-    def fuzzy_search(self, query: str) -> List[str]:
-        """
-        Perform a fuzzy search on the loaded documents using spaCy's similarity measures.
-        """
-        results = []
-        query_doc = self.nlp(query)  # Process the query with spaCy
-
-        for doc_id, doc_info in self.documents.items():  # Iterate over each document
-            try:
-                with open(doc_info.path, "r") as file:  # Open the document file
-                    text = file.read()  # Read the document text
-                    doc = self.nlp(text)  # Process the text with spaCy
-                    for sent in doc.sents:  # Iterate over each sentence in the document
-                        similarity = query_doc.similarity(
-                            sent
-                        )  # Calculate similarity between query and sentence
-                        if similarity > 0.8:  # Increased the threshold from 0.75 to 0.8
-                            results.append(
-                                sent.text.strip()
-                            )  # Add the sentence to the results
-            except Exception as e:
-                print(
-                    f"Error reading document {doc_id}: {e}"
-                )  # Print an error message if reading fails
-        return results
-
-    def extract_keywords(self, query: str) -> List[str]:
-        """
-        Extract keywords from the query using basic NLP techniques.
-        """
-        doc = self.nlp(query)  # Process the query with spaCy
-        # Extract keywords (alphabetical tokens that are not stop words)
-        keywords = [token.text for token in doc if token.is_alpha and not token.is_stop]
-        return keywords
-
-    def get_relevant_context(self, query: str) -> Tuple[str, List[Document]]:
-        """
-        Determines the search method and retrieves relevant context.
-        """
-        search_method = self.decide_search_method(
-            query
-        )  # Decide which search method to use
-
-        if search_method == "semantic":
-            chunks = self.semantic_chunking(query)  # Perform semantic chunking
-        else:
-            chunks = self.keyword_search(query)  # Perform keyword search
-
-        context = "\n\n".join(chunks)  # Join the chunks into a single string
-        documents = [
-            Document(page_content=chunk) for chunk in chunks
-        ]  # Create Document objects for each chunk
-        return context, documents
-
-    def semantic_chunking(self, text: str) -> List[str]:
-        """
-        Perform semantic chunking using spaCy.
-        """
-        doc = self.nlp(text)  # Process the text with spaCy
-        chunks = [
-            sent.text.strip() for sent in doc.sents
-        ]  # Split the text into sentences
-        return chunks
-
-    def decide_search_method(self, query: str) -> str:
-        """
-        Determines whether to use semantic chunking or keyword search.
-        """
-        # Use keyword search if the query contains specific question words
-        if any(
-            keyword in query.lower()
-            for keyword in ["who", "what", "where", "when", "which", "name", "specific"]
-        ):
-            return "keyword"
-        return "semantic"  # Otherwise, use semantic chunking
+        docs = retriever.invoke(query)
+        context = ""
+        for doc in docs:
+            context += "<|start_header_id|>system<|end_header_id|> Retrieved information: " + doc.page_content.replace("\n", " ") + "<|eot_id|>\n\n"
+        
+        return context, docs
 
     def format_chat_history(self, history: List[Dict]) -> str:
         """
         Format the chat history into a string for use in the prompt.
         """
-        # Format each message in the history and concatenate them
         return "".join(
             f"<|start_header_id|>{msg['role']}<|end_header_id|>\n{msg['content']}<|eot_id|>"
             for msg in history
-            if msg["role"] != "system"  # Exclude system messages
+            if msg["role"] != "system"
         )
 
-    def chat(
-        self, user_id: str, query: str, history: Optional[List[Dict]] = None, **kwargs
-    ):
+    def chat(self, user_id: str, query: str, history: Optional[List[Dict]] = None, sample_params: Dict = {}, retrieval_params: Dict = {}, **kwargs):
         """
         Interact with the LLM in a chat-like manner.
-        Now includes telemetry logging.
         """
         history = history or []
         self._update_chat_summary(user_id, history)
 
-        # Get current summary and recent messages
-        current_summary = (
-            self.chat_summaries[user_id].summary
-            if user_id in self.chat_summaries
-            else ""
-        )
-        recent_messages = history[-3:] if history else []
+        current_summary = self.chat_summaries[user_id].summary if user_id in self.chat_summaries else ""
+        recent_messages = history[-12:-2] if history else []
         formatted_recent = self.format_chat_history(recent_messages)
 
-        # Get context
-        context, source_docs = self.get_relevant_context(query)
+        context, source_docs = self.get_relevant_context(query, retrieval_params)
 
-        # Prepare prompt
         template = self.chat_template if context else self.vanilla_template
         prompt = template.format(
             system_prompt=self.system_prompt,
-            chat_history=f"Conversation Summary:\n{current_summary}\n\nRecent Messages:\n{formatted_recent}",
+            chat_history=f"\n\n<|start_header_id|>system<|end_header_id|>{current_summary}<|eot_id|>{formatted_recent}",
             retrieved_context=context,
             user_query=query,
         )
 
-        # Log the prompt with telemetry
+        print(prompt)
+
         self.telemetry.log_prompt(
             user_id=user_id,
             query=query,
@@ -561,12 +379,11 @@ class RAGSystem:
                 "num_history_messages": len(history),
                 "has_summary": bool(current_summary),
                 "num_source_docs": len(source_docs),
-                **kwargs,  # Include any additional parameters
+                **kwargs,
             },
         )
 
-        # Generate and stream response
-        response_generator = self.llm.stream(prompt)
+        response_generator = self.llm.stream(prompt, **sample_params)
         final_response = ""
 
         for partial_response in response_generator:

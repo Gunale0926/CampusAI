@@ -134,13 +134,13 @@ def create_gui():
 
                     with gr.Tab("Retrieval Parameters"):
                         retrieval_k = gr.Slider(
-                            1, 100, 10, step=1, label="Retrieved Documents"
+                            1, 200, 50 , step=1, label="Retrieved Documents"
                         )
                         mmr_lambda = gr.Slider(
-                            0.0, 1.0, 0.8, step=0.05, label="MMR Diversity (λ)"
+                            0.0, 1.0, 0.9, step=0.01, label="MMR Diversity (λ)"
                         )
                         fetch_k = gr.Slider(
-                            10, 200, 60, step=5, label="Initial Fetch Size"
+                            10, 400, 100, step=1, label="Initial Fetch Size"
                         )
 
                     with gr.Tab("Weights"):
