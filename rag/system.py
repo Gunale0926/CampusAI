@@ -15,6 +15,8 @@ from langchain_community.vectorstores import FAISS
 from langchain_ollama import ChatOllama
 from langchain_ollama.embeddings import OllamaEmbeddings
 
+import rag.telemetry
+
 
 @dataclass
 class DocumentInfo:
@@ -52,7 +54,7 @@ class RAGSystem:
         model_name: str = "llama3.1",
         embedding_model: str = "nomic-embed-text:v1.5",
         spacy_model_name: str = "en_core_web_sm",
-        summary_threshold: int = 5,  # Number of new messages before summarizing
+        summary_threshold: int = 5,
     ):
         self.model_name = model_name
         self.data_dir = Path(data_dir)
@@ -88,6 +90,8 @@ class RAGSystem:
         self.matcher = spacy.matcher.PhraseMatcher(
             self.nlp.vocab, attr="LOWER"
         )  # Case-insensitive matching
+
+        self.telemetry = rag.TelemetryLogger(base_dir=self.data_dir / "telemetry")
 
     def _generate_chat_summary(self, user_id: str, new_messages: List[Dict]) -> str:
         """
@@ -528,27 +532,24 @@ class RAGSystem:
     ):
         """
         Interact with the LLM in a chat-like manner.
-        Retrieves relevant context and generates a response based on the query and history.
+        Now includes telemetry logging.
         """
         history = history or []
         self._update_chat_summary(user_id, history)
 
-        # Get the current summary instead of full history
+        # Get current summary and recent messages
         current_summary = (
             self.chat_summaries[user_id].summary
             if user_id in self.chat_summaries
             else ""
         )
-
-        # Get recent messages (last few messages for immediate context)
-        recent_messages = (
-            history[-3:] if history else []
-        )  # Keep last 3 messages for immediate context
+        recent_messages = history[-3:] if history else []
         formatted_recent = self.format_chat_history(recent_messages)
 
+        # Get context
         context, source_docs = self.get_relevant_context(query)
 
-        # Enhanced template that includes both summary and recent messages
+        # Prepare prompt
         template = self.chat_template if context else self.vanilla_template
         prompt = template.format(
             system_prompt=self.system_prompt,
@@ -557,6 +558,22 @@ class RAGSystem:
             user_query=query,
         )
 
+        # Log the prompt with telemetry
+        self.telemetry.log_prompt(
+            user_id=user_id,
+            query=query,
+            prompt=prompt,
+            context=context,
+            system_prompt=bool(self.system_prompt),
+            metadata={
+                "num_history_messages": len(history),
+                "has_summary": bool(current_summary),
+                "num_source_docs": len(source_docs),
+                **kwargs,  # Include any additional parameters
+            },
+        )
+
+        # Generate and stream response
         response_generator = self.llm.stream(prompt)
         final_response = ""
 

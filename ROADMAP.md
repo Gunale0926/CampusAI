@@ -42,7 +42,7 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
 ## Sprint 3: Advanced Retrieval Features and Optimizations
 ### Technical Tasks
 - [ ] **Improve and Expand Data Quality**
-  - [ ] System Telemetry Gathering (getting to 10k queries)
+  - [x] System Telemetry Gathering (getting to 10k queries)
   - [ ] Add Public Data Sources
   - [ ] Improve Data Cleansing
 - [ ] Enhanced Retrieval System
