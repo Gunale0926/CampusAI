@@ -78,9 +78,11 @@ def create_gui():
 
         history = history or []
         history.append({"role": "user", "content": message})  # Add the user message
+        yield history
+
         history.append(
             {"role": "assistant", "content": ""}
-        )  # Placeholder for bot response
+        )
 
         response_generator = rag_system.chat(
             user_id=user_id,
