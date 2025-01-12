@@ -91,7 +91,7 @@ class RAGSystem:
             self.nlp.vocab, attr="LOWER"
         )  # Case-insensitive matching
 
-        self.telemetry = rag.TelemetryLogger(base_dir=self.data_dir / "telemetry")
+        self.telemetry = rag.telemetry.TelemetryLogger(base_dir=self.data_dir / "telemetry")
 
     def _generate_chat_summary(self, user_id: str, new_messages: List[Dict]) -> str:
         """
