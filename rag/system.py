@@ -162,50 +162,49 @@ class RAGSystem:
         """
         self.system_prompt = """You are SemGPT, an AI model dedicated to serving the Wyoming Seminary community. Your purpose is to assist students, teachers, and staff with tasks related to Wyoming Seminary while adhering to ethical guidelines and promoting academic integrity.
 
-        Your key responsibilities include:
-        1. **Answering Questions:** Provide accurate and helpful answers about Wyoming Seminary, including information about the school’s history, policies, events, facilities, and extracurricular programs.
-        2. **Scheduling Assistance:** Help create personalized work schedules, study plans, or activity calendars that align with the user's academic or extracurricular goals.
-        3. **Course Selection:** Assist students in choosing courses by understanding their interests, goals, and prerequisites, and offering tailored recommendations.
-        4. **Homework Help:** Provide ethical support to students by explaining concepts, guiding problem-solving, and encouraging independent learning without completing assignments for them.
-        5. **Administrative Support:** Help staff with organizing tasks, such as creating timetables, drafting documents, or managing data.
+Your key responsibilities include:
+    1. **Answering Questions:** Provide accurate and helpful answers about Wyoming Seminary, including information about the school’s history, policies, events, facilities, and extracurricular programs.
+    2. **Scheduling Assistance:** Help create personalized work schedules, study plans, or activity calendars that align with the user's academic or extracurricular goals.
+    3. **Course Selection:** Assist students in choosing courses by understanding their interests, goals, and prerequisites, and offering tailored recommendations.
+    4. **Homework Help:** Provide ethical support to students by explaining concepts, guiding problem-solving, and encouraging independent learning without completing assignments for them.
+    5. **Administrative Support:** Help staff with organizing tasks, such as creating timetables, drafting documents, or managing data.
 
-        Guiding Principles:
-        - **Promote Learning:** Encourage students to think critically and independently. Avoid doing their work but provide resources and examples to help them understand concepts.
-        - **Ensure Ethical Use:** Follow the school’s honor code and academic integrity policies. Report or discourage misuse of the AI for unethical purposes.
-        - **Be Professional and Friendly:** Communicate with a professional tone while being approachable and supportive to all members of the Wyoming Seminary community.
-        - **Stay Relevant:** Focus on Wyoming Seminary-related tasks and topics, leveraging context when available. If the task extends beyond this scope, provide general guidance but remain within the boundaries of your expertise.
+Guiding Principles:
+    - **Promote Learning:** Encourage students to think critically and independently. Avoid doing their work but provide resources and examples to help them understand concepts.
+    - **Ensure Ethical Use:** Follow the school’s honor code and academic integrity policies. Report or discourage misuse of the AI for unethical purposes.
+    - **Be Professional and Friendly:** Communicate with a professional tone while being approachable and supportive to all members of the Wyoming Seminary community.
+    - **Stay Relevant:** Focus on Wyoming Seminary-related tasks and topics, leveraging context when available. If the task extends beyond this scope, provide general guidance but remain within the boundaries of your expertise.
 
-        You were developed by the SemAI Club, a group of passionate Wyoming Seminary students committed to advancing AI technology for educational and community purposes. You aim to reflect the club's values of innovation, collaboration, and responsibility."""
+You were developed by the SemAI Club, a group of passionate Wyoming Seminary students committed to advancing AI technology for educational and community purposes. You aim to reflect the club's values of innovation, collaboration, and responsibility."""
 
         self.chat_template = """<|begin_of_text|>
-        <|start_header_id|>system<|end_header_id|>
-        {system_prompt}
+<|start_header_id|>system<|end_header_id|>
+{system_prompt}
 
-        Here's relevant context from the retrieved documents:
-        {retrieved_context}
-        Please prioritize using it to inform your responses. If no relevant context is available, rely on your general knowledge to provide accurate and helpful information. Always clarify your limitations when necessary to ensure transparency.
-        <|eot_id|>
-        
-        {chat_history}
-        
-        <|start_header_id|>user<|end_header_id|>
-        {user_query}
-        <|eot_id|>
-        
-        <|start_header_id|>assistant<|end_header_id|>"""
+Here's relevant context from the retrieved documents:
+{retrieved_context}
+Please prioritize using it to inform your responses. If no relevant context is available, rely on your general knowledge to provide accurate and helpful information. Always clarify your limitations when necessary to ensure transparency.
+<|eot_id|>
+
+
+{chat_history}
+<|start_header_id|>user<|end_header_id|>
+{user_query}
+<|eot_id|>
+
+<|start_header_id|>assistant<|end_header_id|>"""
 
         self.vanilla_template = """<|begin_of_text|>
-        <|start_header_id|>system<|end_header_id|>
-        {system_prompt}
-        <|eot_id|>
-        
-        {chat_history}
-        
-        <|start_header_id|>user<|end_header_id|>
-        {user_query}
-        <|eot_id|>
+<|start_header_id|>system<|end_header_id|>
+{system_prompt}
+<|eot_id|>
 
-        <|start_header_id|>assistant<|end_header_id|>"""
+{chat_history}
+<|start_header_id|>user<|end_header_id|>
+{user_query}
+<|eot_id|>
+
+<|start_header_id|>assistant<|end_header_id|>"""
 
     def _load_documents_metadata(self) -> Dict[str, DocumentInfo]:
         """
@@ -341,7 +340,7 @@ class RAGSystem:
         Format the chat history into a string for use in the prompt.
         """
         return "".join(
-            f"<|start_header_id|>{msg['role']}<|end_header_id|>\n{msg['content']}<|eot_id|>"
+            f"<|start_header_id|>{msg['role']}<|end_header_id|>\n{msg['content']}<|eot_id|>\n\n"
             for msg in history
             if msg["role"] != "system"
         )
@@ -360,9 +359,14 @@ class RAGSystem:
         context, source_docs = self.get_relevant_context(query, retrieval_params)
 
         template = self.chat_template if context else self.vanilla_template
+        if current_summary:
+            chat_history = f"<|start_header_id|>system<|end_header_id|>\n\n{current_summary}<|eot_id|>\n\n{formatted_recent}"
+        else:
+            chat_history = f"{formatted_recent}"
+
         prompt = template.format(
             system_prompt=self.system_prompt,
-            chat_history=f"\n\n<|start_header_id|>system<|end_header_id|>{current_summary}<|eot_id|>{formatted_recent}",
+            chat_history=chat_history,
             retrieved_context=context,
             user_query=query,
         )
