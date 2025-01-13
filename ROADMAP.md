@@ -50,10 +50,10 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
   - [ ] Implement page/section reference
   - [x] Create relevance scoring
   - [ ] Improve Algorithm Determination
-    - [ ] **Use LLM as Classifier Agent** (for now, see Few Shots and saving top keywords to database)
-    - [ ] Integrate Custom Classifier
+    - [ ] **Implement hybrid search algorithm** ([Superlinked Blog](https://superlinked.com/vectorhub/articles/optimizing-rag-with-hybrid-search-reranking), [Medium Blog](https://medium.com/@csakash03/hybrid-search-is-a-method-to-optimize-rag-implementation-98d9d0911341))
+    - [ ] Use LLM as Classifier Agent (TBD, for now, see Few Shots and saving top keywords to database)
+    - [ ] Integrate Custom Classifier (TBD)
       - [ ] Manually Create 10k Query Data Set (5k for training, 2.5k for validation, 2.5k for evaluation)
-    - [ ] **BERT Integration** (see [BERT](https://github.com/google-research/bert))
   - [ ] Implement [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) (TBD)
 - [x] Chat History Optimization (history summarization)
 - [ ] Caching System
@@ -61,8 +61,9 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
   - [ ] Add cache invalidation
   - [ ] Create cache analytics
 - [ ] Implement Speculative Decoding (see this [Google blog](https://research.google/blog/looking-back-at-speculative-decoding/))
-- [ ] Implement Evaluation System
+- [ ] Implement Evaluation System ([Huggingface Cookbook](https://huggingface.co/learn/cookbook/en/rag_evaluation))
 - [ ] Implement LazyGraphRAG (see this [Microsoft blog](https://www.microsoft.com/en-us/research/blog/lazygraphrag-setting-a-new-standard-for-quality-and-cost/))
+- [ ] Code Cleanup 💀
 
 ## Sprint 4: UI/UX Enhancement
 ### User Stories
