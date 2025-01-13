@@ -80,9 +80,7 @@ def create_gui():
         history.append({"role": "user", "content": message})  # Add the user message
         yield history
 
-        history.append(
-            {"role": "assistant", "content": ""}
-        )
+        history.append({"role": "assistant", "content": ""})
 
         response_generator = rag_system.chat(
             user_id=user_id,
@@ -134,7 +132,7 @@ def create_gui():
 
                     with gr.Tab("Retrieval Parameters"):
                         retrieval_k = gr.Slider(
-                            1, 200, 50 , step=1, label="Retrieved Documents"
+                            1, 200, 5, step=1, label="Retrieved Documents"
                         )
                         mmr_lambda = gr.Slider(
                             0.0, 1.0, 0.9, step=0.01, label="MMR Diversity (λ)"

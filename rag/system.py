@@ -181,10 +181,10 @@ class RAGSystem:
         <|start_header_id|>system<|end_header_id|>
         {system_prompt}
 
+        Here's relevant context from the retrieved documents:
+        {retrieved_context}
         Please prioritize using it to inform your responses. If no relevant context is available, rely on your general knowledge to provide accurate and helpful information. Always clarify your limitations when necessary to ensure transparency.
         <|eot_id|>
-
-        {retrieved_context}
         
         {chat_history}
         
@@ -332,7 +332,7 @@ class RAGSystem:
         docs = retriever.invoke(query)
         context = ""
         for doc in docs:
-            context += "<|start_header_id|>system<|end_header_id|> Retrieved information: " + doc.page_content.replace("\n", " ") + "<|eot_id|>\n\n"
+            context += doc.page_content.replace("\n", " ") + "\n\n"
         
         return context, docs
 
