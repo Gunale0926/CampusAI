@@ -45,6 +45,7 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
   - [x] System Telemetry Gathering (getting to 10k queries)
   - [ ] Add Public Data (request data from school board)
   - [ ] Improve Data Cleansing (consider using DeepSeek API)
+    - [ ] Implement Markdown Extraction (instead of text extraction)
 - [ ] Enhanced Retrieval System
   - [ ] Add source document tracking
   - [ ] Implement page/section reference
@@ -71,10 +72,10 @@ SemGPT: A RAG-based conversational AI system with RLHF capabilities and enterpri
 - As a power user, I want efficient keyboard controls
 
 ### Technical Tasks
-- [ ] Interface Modernization (TBD)
-  - [ ] Implement React components
-  - [ ] Add responsive design
-  - [ ] Create dark/light themes
+- [ ] Interface Modernization
+  - [ ] Implement Web UI interface
+  - [ ] Add responsive design (TBD)
+  - [ ] Create dark/light themes (TBD)
 - [ ] Usability Features
   - [x] Add clipboard integration
   - [ ] Implement keyboard shortcuts

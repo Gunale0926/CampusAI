@@ -2,7 +2,9 @@ import shutil
 import tempfile
 import uuid
 from pathlib import Path
+
 import gradio as gr
+
 from rag.system import RAGSystem
 
 
@@ -98,11 +100,11 @@ def create_gui():
 
     with gr.Blocks() as demo:
         gr.Markdown("# SemGPT Demo")
-        gr.Markdown("Copyright (c) Wyoming Seminary, SemAI 2024-2025. Work in progress. Do not distribute.")
-        gr.Markdown("PROPRIETARY DATA.")
         gr.Markdown(
-            "*SemGPT can make mistakes. Please verify the information before using it.*"
+            "Copyright (c) Wyoming Seminary, SemAI 2024-2025. Work in progress. Do not distribute."
         )
+        gr.Markdown("PROPRIETARY DATA.")
+        gr.Markdown("*SemGPT can make mistakes. Please verify critical information.*")
 
         with gr.Row():
             with gr.Column(scale=2):

@@ -22,6 +22,7 @@ class DocumentInfo:
     """
     Stores metadata about a document.
     """
+
     id: str  # Unique identifier for the document
     name: str  # Original name of the document file
     type: str  # Type of document (e.g., "pdf", "txt")
@@ -34,6 +35,7 @@ class ChatSummary:
     """
     Stores and manages the summarized chat history.
     """
+
     summary: str  # Current summary of the chat history
     message_count: int  # Number of messages processed
     last_summary_count: int  # Message count when last summary was generated
@@ -76,17 +78,29 @@ class RAGSystem:
         self.llm = self._initialize_llm()
 
         self._setup_prompts()
-        self.telemetry = rag.telemetry.TelemetryLogger(base_dir=self.data_dir / "telemetry")
+        self.telemetry = rag.telemetry.TelemetryLogger(
+            base_dir=self.data_dir / "telemetry"
+        )
 
     def _generate_chat_summary(self, user_id: str, new_messages: List[Dict]) -> str:
         """
         Generate a summary of the chat history using the LLM.
         """
         if not new_messages:
-            return self.chat_summaries[user_id].summary if user_id in self.chat_summaries else ""
+            return (
+                self.chat_summaries[user_id].summary
+                if user_id in self.chat_summaries
+                else ""
+            )
 
-        current_summary = self.chat_summaries[user_id].summary if user_id in self.chat_summaries else ""
-        messages_text = "\n".join([f"{msg['role']}: {msg['content']}" for msg in new_messages])
+        current_summary = (
+            self.chat_summaries[user_id].summary
+            if user_id in self.chat_summaries
+            else ""
+        )
+        messages_text = "\n".join(
+            [f"{msg['role']}: {msg['content']}" for msg in new_messages]
+        )
 
         summary_prompt = f"""
         Previous conversation summary: {current_summary}
@@ -112,7 +126,7 @@ class RAGSystem:
         new_message_count = len(messages)
 
         if new_message_count - summary_obj.last_summary_count >= self.summary_threshold:
-            new_messages = messages[summary_obj.last_summary_count:]
+            new_messages = messages[summary_obj.last_summary_count :]
             summary_obj.summary = self._generate_chat_summary(user_id, new_messages)
             summary_obj.last_summary_count = new_message_count
 
@@ -162,49 +176,49 @@ class RAGSystem:
         """
         self.system_prompt = """You are SemGPT, an AI model dedicated to serving the Wyoming Seminary community. Your purpose is to assist students, teachers, and staff with tasks related to Wyoming Seminary while adhering to ethical guidelines and promoting academic integrity.
 
-Your key responsibilities include:
-    1. **Answering Questions:** Provide accurate and helpful answers about Wyoming Seminary, including information about the school’s history, policies, events, facilities, and extracurricular programs.
-    2. **Scheduling Assistance:** Help create personalized work schedules, study plans, or activity calendars that align with the user's academic or extracurricular goals.
-    3. **Course Selection:** Assist students in choosing courses by understanding their interests, goals, and prerequisites, and offering tailored recommendations.
-    4. **Homework Help:** Provide ethical support to students by explaining concepts, guiding problem-solving, and encouraging independent learning without completing assignments for them.
-    5. **Administrative Support:** Help staff with organizing tasks, such as creating timetables, drafting documents, or managing data.
-
-Guiding Principles:
-    - **Promote Learning:** Encourage students to think critically and independently. Avoid doing their work but provide resources and examples to help them understand concepts.
-    - **Ensure Ethical Use:** Follow the school’s honor code and academic integrity policies. Report or discourage misuse of the AI for unethical purposes.
-    - **Be Professional and Friendly:** Communicate with a professional tone while being approachable and supportive to all members of the Wyoming Seminary community.
-    - **Stay Relevant:** Focus on Wyoming Seminary-related tasks and topics, leveraging context when available. If the task extends beyond this scope, provide general guidance but remain within the boundaries of your expertise.
-
-You were developed by the SemAI Club, a group of passionate Wyoming Seminary students committed to advancing AI technology for educational and community purposes. You aim to reflect the club's values of innovation, collaboration, and responsibility."""
+        Your key responsibilities include:
+            1. **Answering Questions:** Provide accurate and helpful answers about Wyoming Seminary, including information about the school’s history, policies, events, facilities, and extracurricular programs.
+            2. **Scheduling Assistance:** Help create personalized work schedules, study plans, or activity calendars that align with the user's academic or extracurricular goals.
+            3. **Course Selection:** Assist students in choosing courses by understanding their interests, goals, and prerequisites, and offering tailored recommendations.
+            4. **Homework Help:** Provide ethical support to students by explaining concepts, guiding problem-solving, and encouraging independent learning without completing assignments for them.
+            5. **Administrative Support:** Help staff with organizing tasks, such as creating timetables, drafting documents, or managing data.
+        
+        Guiding Principles:
+            - **Promote Learning:** Encourage students to think critically and independently. Avoid doing their work but provide resources and examples to help them understand concepts.
+            - **Ensure Ethical Use:** Follow the school’s honor code and academic integrity policies. Report or discourage misuse of the AI for unethical purposes.
+            - **Be Professional and Friendly:** Communicate with a professional tone while being approachable and supportive to all members of the Wyoming Seminary community.
+            - **Stay Relevant:** Focus on Wyoming Seminary-related tasks and topics, leveraging context when available. If the task extends beyond this scope, provide general guidance but remain within the boundaries of your expertise.
+        
+        You were developed by the SemAI Club, a group of passionate Wyoming Seminary students committed to advancing AI technology for educational and community purposes. You aim to reflect the club's values of innovation, collaboration, and responsibility."""
 
         self.chat_template = """<|begin_of_text|>
-<|start_header_id|>system<|end_header_id|>
-{system_prompt}
-
-Here's relevant context from the retrieved documents:
-{retrieved_context}
-Please prioritize using it to inform your responses. If no relevant context is available, rely on your general knowledge to provide accurate and helpful information. Always clarify your limitations when necessary to ensure transparency.
-<|eot_id|>
-
-
-{chat_history}
-<|start_header_id|>user<|end_header_id|>
-{user_query}
-<|eot_id|>
-
-<|start_header_id|>assistant<|end_header_id|>"""
+        <|start_header_id|>system<|end_header_id|>
+        {system_prompt}
+        
+        Here's relevant context from the retrieved documents:
+        {retrieved_context}
+        Please prioritize using it to inform your responses. If no relevant context is available, rely on your general knowledge to provide accurate and helpful information. Always clarify your limitations when necessary to ensure transparency.
+        <|eot_id|>
+        
+        
+        {chat_history}
+        <|start_header_id|>user<|end_header_id|>
+        {user_query}
+        <|eot_id|>
+        
+        <|start_header_id|>assistant<|end_header_id|>"""
 
         self.vanilla_template = """<|begin_of_text|>
-<|start_header_id|>system<|end_header_id|>
-{system_prompt}
-<|eot_id|>
-
-{chat_history}
-<|start_header_id|>user<|end_header_id|>
-{user_query}
-<|eot_id|>
-
-<|start_header_id|>assistant<|end_header_id|>"""
+        <|start_header_id|>system<|end_header_id|>
+        {system_prompt}
+        <|eot_id|>
+        
+        {chat_history}
+        <|start_header_id|>user<|end_header_id|>
+        {user_query}
+        <|eot_id|>
+        
+        <|start_header_id|>assistant<|end_header_id|>"""
 
     def _load_documents_metadata(self) -> Dict[str, DocumentInfo]:
         """
@@ -274,7 +288,9 @@ Please prioritize using it to inform your responses. If no relevant context is a
 
         if not all_chunks:
             # Create empty vector store if no documents remain
-            self.vector_store = FAISS.from_texts(["Initial empty index"], self.embeddings)
+            self.vector_store = FAISS.from_texts(
+                ["Initial empty index"], self.embeddings
+            )
         else:
             # Create vector store from remaining documents
             self.vector_store = FAISS.from_documents(all_chunks, self.embeddings)
@@ -285,7 +301,11 @@ Please prioritize using it to inform your responses. If no relevant context is a
         Load a document and split it into chunks.
         """
         try:
-            loader = PyPDFLoader(file_path) if file_path.endswith(".pdf") else TextLoader(file_path)
+            loader = (
+                PyPDFLoader(file_path)
+                if file_path.endswith(".pdf")
+                else TextLoader(file_path)
+            )
             documents = loader.load()
 
             all_chunks = []
@@ -306,16 +326,14 @@ Please prioritize using it to inform your responses. If no relevant context is a
         with open(self.docs_metadata_path, "w") as f:
             json.dump({k: v.__dict__ for k, v in self.documents.items()}, f)
 
-    def get_relevant_context(self, query: str, retrieval_params: Optional[Dict] = None) -> Tuple[str, List[Document]]:
+    def get_relevant_context(
+        self, query: str, retrieval_params: Optional[Dict] = None
+    ) -> Tuple[str, List[Document]]:
         """Separate function to handle document retrieval"""
         if not self.documents:
             return "", []
 
-        retrieval_config = {
-            "k": 5,
-            "fetch_k": 100,
-            "mmr_lambda": 0.7
-        }
+        retrieval_config = {"k": 5, "fetch_k": 100, "mmr_lambda": 0.7}
         if retrieval_params:
             retrieval_config.update(retrieval_params)
 
@@ -332,7 +350,7 @@ Please prioritize using it to inform your responses. If no relevant context is a
         context = ""
         for doc in docs:
             context += doc.page_content.replace("\n", " ") + "\n\n"
-        
+
         return context, docs
 
     def format_chat_history(self, history: List[Dict]) -> str:
@@ -345,14 +363,26 @@ Please prioritize using it to inform your responses. If no relevant context is a
             if msg["role"] != "system"
         )
 
-    def chat(self, user_id: str, query: str, history: Optional[List[Dict]] = None, sample_params: Dict = {}, retrieval_params: Dict = {}, **kwargs):
+    def chat(
+        self,
+        user_id: str,
+        query: str,
+        history: Optional[List[Dict]] = None,
+        sample_params: Dict = {},
+        retrieval_params: Dict = {},
+        **kwargs,
+    ):
         """
         Interact with the LLM in a chat-like manner.
         """
         history = history or []
         self._update_chat_summary(user_id, history)
 
-        current_summary = self.chat_summaries[user_id].summary if user_id in self.chat_summaries else ""
+        current_summary = (
+            self.chat_summaries[user_id].summary
+            if user_id in self.chat_summaries
+            else ""
+        )
         recent_messages = history[-12:-2] if history else []
         formatted_recent = self.format_chat_history(recent_messages)
 
