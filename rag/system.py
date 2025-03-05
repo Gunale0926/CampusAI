@@ -50,7 +50,7 @@ class RAGSystem:
     def __init__(
         self,
         data_dir: str = "data",
-        model_name: str = "llama3.1",
+        model_name: str = "llama3.1:8b",
         embedding_model: str = "nomic-embed-text:v1.5",
         summary_threshold: int = 5,
     ):
