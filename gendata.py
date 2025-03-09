@@ -98,12 +98,23 @@ class ClaudeDatasetGenerator:
                         response_json["prompt_id"] = prompt_id
                         data.append(response_json)
                     except json.JSONDecodeError as e:
+                        print(f"Error decoding JSON: {e}")
+                        print(json_match.group(1))
                         data.append(
                             {
                                 "prompt_id": prompt_id,
-                                "non_json_response": response_text,
+                                "non_json_response": json_match.group(1),
                             }
                         )
+                else:
+                    print(f"Error decoding JSON: {e}")
+                    print(response_text)
+                    data.append(
+                        {
+                            "prompt_id": prompt_id,
+                            "non_json_response": response_text,
+                        }
+                    )
         return data
 
     def save_dataset(
