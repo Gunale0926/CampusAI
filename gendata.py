@@ -58,8 +58,8 @@ class ClaudeDatasetGenerator:
                     messages=[{"role": "user", "content": prompt_data["prompt"]}],
                 ),
             )
-            for i in range(start, batch + start)
             for prompt_data in prompt_list
+            for i in range(start, batch + start)
         ]
 
         msg_batch = self.client.messages.batches.create(requests=requests)
