@@ -22,6 +22,7 @@ class ClaudeDatasetGenerator:
         system: str,
         prompt_list: List[Dict[str, str]],
         batch: int = 1,
+        start: int = 0,
     ) -> str:
         """Generate data from Claude based on a prompt.
 
@@ -42,7 +43,7 @@ class ClaudeDatasetGenerator:
                         temperature=self.temperature,
                         system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                         messages=[{"role": "user", "content": prompt_data["prompt"]}],
-                )) for i in range(batch) for prompt_data in prompt_list]
+                )) for i in range(start, batch+start) for prompt_data in prompt_list]
         
         msg_batch = self.client.messages.batches.create(requests=requests)
 
@@ -140,6 +141,7 @@ def main():
     parser.add_argument("--create", action="store_true", help="Create the batch")
     parser.add_argument("--batch_id", type=str, help="Batch ID to process")
     parser.add_argument("--process", action="store_true", help="Process the batch")
+    parser.add_argument("--start", type=int, default=0, help="Start index for batch, used for resuming")
 
     args = parser.parse_args()
 
@@ -164,6 +166,7 @@ def main():
             system=system,
             prompt_list=prompt_list,
             batch=args.batch,
+            start=args.start,
         )
         print(f"Batch {batch_id} created.")
 
