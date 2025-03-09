@@ -1,12 +1,11 @@
 import os
+import re
 import json
 import time
 import argparse
 import anthropic
 from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
 from anthropic.types.messages.batch_create_params import Request
-from httpx import request
-from tqdm import tqdm
 from typing import List, Dict, Any
 
 
@@ -63,38 +62,28 @@ class ClaudeDatasetGenerator:
         for result in self.client.messages.batches.results(batch_id):
             response_text = result.result.message.content[0].text
             prompt_id = result.custom_id
-        
-            # Check if response contains a JSON code block
-            json_block_pattern = r"```(?:json)?\s*\n([\s\S]*?)```"
-            import re
-            json_match = re.search(json_block_pattern, response_text)
-            
-            if json_match:
-                # Extract JSON from code block
-                try:
-                    json_content = json_match.group(1).strip()
-                    response_json = json.loads(json_content)
-                    # Add prompt_id to the top level of the JSON object
-                    response_json["prompt_id"] = prompt_id
-                    data.append(response_json)
-                except json.JSONDecodeError as e:
-                    pass
-            
-            # If no code block or invalid JSON in code block, try parsing the entire response
+
             try:
                 response_json = json.loads(response_text)
-                # Add prompt_id to the top level of the JSON object
                 response_json["prompt_id"] = prompt_id
                 data.append(response_json)
             except json.JSONDecodeError as e:
-                # If response is not valid JSON, create a new JSON object
-                print(f"failed to parse json in code block: {str(e)}")
-                print(response_text)
-                data.append({
-                    "prompt_id": prompt_id,
-                    "non_json_response": response_text,
-                })
-
+                # Check if response contains a JSON code block
+                json_block_pattern = r"```(?:json)?\s*\n([\s\S]*?)```"
+                json_match = re.search(json_block_pattern, response_text)
+                
+                if json_match:
+                    # Extract JSON from code block
+                    try:
+                        json_content = json_match.group(1).strip()
+                        response_json = json.loads(json_content)
+                        response_json["prompt_id"] = prompt_id
+                        data.append(response_json)
+                    except json.JSONDecodeError as e:
+                        data.append({
+                            "prompt_id": prompt_id,
+                            "non_json_response": response_text,
+                        })
         return data
 
     def save_dataset(
@@ -115,7 +104,8 @@ class ClaudeDatasetGenerator:
         os.makedirs(os.path.dirname(os.path.abspath(output_file)), exist_ok=True)
 
         with open(output_file, "a", encoding="utf-8") as f:
-            f.write(json.dumps(data, ensure_ascii=False) + "\n")
+            for entry in data:
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
             
         print(f"Dataset generation complete. Saved to {output_file}")
 
@@ -147,6 +137,9 @@ def main():
     parser.add_argument(
         "--batch", type=int, default=1, help="Number of responses to generate per prompt"
     )
+    parser.add_argument("--create", action="store_true", help="Create the batch")
+    parser.add_argument("--batch_id", type=str, help="Batch ID to process")
+    parser.add_argument("--process", action="store_true", help="Process the batch")
 
     args = parser.parse_args()
 
@@ -165,15 +158,24 @@ def main():
 
     # Initialize generator and create dataset
     generator = ClaudeDatasetGenerator(api_key=api_key, model=args.model, max_tokens=args.max_tokens, temperature=args.temperature)
-    batch_id = generator.create_batch(
-        system=system,
-        prompt_list=prompt_list,
-        batch=args.batch,
-    )
-    print(f"Batch {batch_id} created. Processing responses...")
 
-    data = generator.process_batch(batch_id)
-    generator.save_dataset(data = data, output_file=args.output_file)
+    if args.create:
+        batch_id = generator.create_batch(
+            system=system,
+            prompt_list=prompt_list,
+            batch=args.batch,
+        )
+        print(f"Batch {batch_id} created.")
+
+    if args.process:
+        if args.batch_id is None:
+            if not args.create:
+                raise ValueError("Batch ID must be provided to process the batch")
+            else:
+                args.batch_id = batch_id
+
+        data = generator.process_batch(args.batch_id)
+        generator.save_dataset(data = data, output_file=args.output_file)
 
 if __name__ == "__main__":
     main()
