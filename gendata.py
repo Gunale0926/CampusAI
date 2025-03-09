@@ -10,7 +10,13 @@ from typing import List, Dict, Any
 
 
 class ClaudeDatasetGenerator:
-    def __init__(self, api_key: str, model: str = "claude-3-7-sonnet-20250219", max_tokens: int = 20480, temperature: float = 0.7):
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "claude-3-7-sonnet-20250219",
+        max_tokens: int = 20480,
+        temperature: float = 0.7,
+    ):
         """Initialize the Claude dataset generator with API key and model."""
         self.client = anthropic.Anthropic(api_key=api_key)
         self.model = model
@@ -35,16 +41,27 @@ class ClaudeDatasetGenerator:
         Returns:
             A dictionary with prompt_id and response (as JSON object)
         """
-        requests = [Request(
-                    custom_id=prompt_data["prompt_id"]+"_"+str(i),
-                    params=MessageCreateParamsNonStreaming(
-                        model=self.model,
-                        max_tokens=self.max_tokens,
-                        temperature=self.temperature,
-                        system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-                        messages=[{"role": "user", "content": prompt_data["prompt"]}],
-                )) for i in range(start, batch+start) for prompt_data in prompt_list]
-        
+        requests = [
+            Request(
+                custom_id=prompt_data["prompt_id"] + "_" + str(i),
+                params=MessageCreateParamsNonStreaming(
+                    model=self.model,
+                    max_tokens=self.max_tokens,
+                    temperature=self.temperature,
+                    system=[
+                        {
+                            "type": "text",
+                            "text": system,
+                            "cache_control": {"type": "ephemeral"},
+                        }
+                    ],
+                    messages=[{"role": "user", "content": prompt_data["prompt"]}],
+                ),
+            )
+            for i in range(start, batch + start)
+            for prompt_data in prompt_list
+        ]
+
         msg_batch = self.client.messages.batches.create(requests=requests)
 
         return msg_batch.id
@@ -72,7 +89,7 @@ class ClaudeDatasetGenerator:
                 # Check if response contains a JSON code block
                 json_block_pattern = r"```(?:json)?\s*\n([\s\S]*?)```"
                 json_match = re.search(json_block_pattern, response_text)
-                
+
                 if json_match:
                     # Extract JSON from code block
                     try:
@@ -81,10 +98,12 @@ class ClaudeDatasetGenerator:
                         response_json["prompt_id"] = prompt_id
                         data.append(response_json)
                     except json.JSONDecodeError as e:
-                        data.append({
-                            "prompt_id": prompt_id,
-                            "non_json_response": response_text,
-                        })
+                        data.append(
+                            {
+                                "prompt_id": prompt_id,
+                                "non_json_response": response_text,
+                            }
+                        )
         return data
 
     def save_dataset(
@@ -107,8 +126,9 @@ class ClaudeDatasetGenerator:
         with open(output_file, "a", encoding="utf-8") as f:
             for entry in data:
                 f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-            
+
         print(f"Dataset generation complete. Saved to {output_file}")
+
 
 def main():
     """Main function to run the script from command line."""
@@ -130,18 +150,23 @@ def main():
         help="Claude model to use",
     )
     parser.add_argument(
-        "--temperature", type=float, default=0.7, help="Temperature (0-1)"
+        "--temperature", type=float, default=1.0, help="Temperature (0-1)"
     )
     parser.add_argument(
         "--max_tokens", type=int, default=20480, help="Max tokens to generate"
     )
     parser.add_argument(
-        "--batch", type=int, default=1, help="Number of responses to generate per prompt"
+        "--batch",
+        type=int,
+        default=1,
+        help="Number of responses to generate per prompt",
     )
     parser.add_argument("--create", action="store_true", help="Create the batch")
     parser.add_argument("--batch_id", type=str, help="Batch ID to process")
     parser.add_argument("--process", action="store_true", help="Process the batch")
-    parser.add_argument("--start", type=int, default=0, help="Start index for batch, used for resuming")
+    parser.add_argument(
+        "--start", type=int, default=0, help="Start index for batch, used for resuming"
+    )
 
     args = parser.parse_args()
 
@@ -159,7 +184,12 @@ def main():
         system = j["system"]
 
     # Initialize generator and create dataset
-    generator = ClaudeDatasetGenerator(api_key=api_key, model=args.model, max_tokens=args.max_tokens, temperature=args.temperature)
+    generator = ClaudeDatasetGenerator(
+        api_key=api_key,
+        model=args.model,
+        max_tokens=args.max_tokens,
+        temperature=args.temperature,
+    )
 
     if args.create:
         batch_id = generator.create_batch(
@@ -178,7 +208,8 @@ def main():
                 args.batch_id = batch_id
 
         data = generator.process_batch(args.batch_id)
-        generator.save_dataset(data = data, output_file=args.output_file)
+        generator.save_dataset(data=data, output_file=args.output_file)
+
 
 if __name__ == "__main__":
     main()
