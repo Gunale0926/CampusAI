@@ -161,7 +161,7 @@ def main():
         help="Claude model to use",
     )
     parser.add_argument(
-        "--temperature", type=float, default=1.0, help="Temperature (0-1)"
+        "--temperature", type=float, default=0.8, help="Temperature (0-1)"
     )
     parser.add_argument(
         "--max_tokens", type=int, default=20480, help="Max tokens to generate"
