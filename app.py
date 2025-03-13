@@ -241,10 +241,8 @@ def create_gui():
 
                 chatbot = gr.Chatbot(
                     height=550,
-                    type="messages",
                     layout="bubble",
-                    show_copy_button=True,
-                    show_copy_all_button=True,
+                    buttons=["copy", "copy_all"],
                     avatar_images=(None, "./assets/assistant.svg"),
                     placeholder="Start a conversation with CampusAI...",
                 )

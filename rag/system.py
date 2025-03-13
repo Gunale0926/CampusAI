@@ -10,8 +10,8 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Iterator
 
-from langchain.schema import Document
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_core.documents import Document
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.document_loaders import PyPDFLoader, TextLoader
 from langchain_community.vectorstores import FAISS
 from langchain_core.callbacks import StreamingStdOutCallbackHandler
@@ -163,13 +163,10 @@ class RAGSystem:
             return vector_store
 
     def _initialize_llm(self, **kwargs) -> ChatOllama:
-        """Initialize the ChatOllama LLM."""
+        """Initialize the ChatOllama LLM without sampling parameters."""
         default_params = {
             "model": self.settings.llm_model,
             "base_url": self.settings.llm_base_url,
-            "temperature": self.settings.llm_temperature,
-            "top_p": self.settings.llm_top_p,
-            "top_k": self.settings.llm_top_k,
         }
         default_params.update(kwargs)
 
@@ -550,7 +547,14 @@ Focus on key points, questions asked, and important information shared."""
             Response tokens
         """
         history = history or []
-        sample_params = sample_params or {}
+
+        # Set default sampling parameters if not provided
+        if not sample_params:
+            sample_params = {
+                "temperature": self.settings.llm_temperature,
+                "top_p": self.settings.llm_top_p,
+                "top_k": self.settings.llm_top_k,
+            }
 
         # Update chat summary
         self._update_chat_summary(user_id, history)
@@ -601,13 +605,10 @@ Focus on key points, questions asked, and important information shared."""
 
         # Stream response
         try:
-            # Use bind() to attach sampling parameters to LLM (LangChain way)
-            if sample_params:
-                llm = self.llm.bind(**sample_params)
-            else:
-                llm = self.llm
-
+            # Wrap sampling parameters in 'options' dict for Ollama client
+            llm = self.llm.bind(options=sample_params)
             response_generator = llm.stream(prompt)
+
             for chunk in response_generator:
                 yield chunk.content
         except Exception as e:
