@@ -35,7 +35,7 @@ CampusAI is a blend of cutting-edge large language models, semantic search techn
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/stardust-blue/CampusAI.git
+   git clone https://github.com/Gunale0926/CampusAI.git
    cd CampusAI/
    ```
 
