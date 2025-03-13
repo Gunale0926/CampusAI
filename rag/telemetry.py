@@ -123,8 +123,13 @@ class TelemetryLogger:
             for prompt_file in self.prompts_dir.glob("prompts_*.jsonl"):
                 # Skip files before start_date if specified
                 if start_date:
-                    file_date = prompt_file.stem.split("_")[1]
-                    if file_date < start_date:
+                    parts = prompt_file.stem.split("_")
+                    if len(parts) >= 2:
+                        file_date = parts[1]
+                        if file_date < start_date:
+                            continue
+                    else:
+                        self.logger.warning(f"Skipping file with unexpected name format: {prompt_file.name}")
                         continue
 
                 with open(prompt_file, "r") as f:
@@ -163,8 +168,13 @@ class TelemetryLogger:
             for prompt_file in self.prompts_dir.glob("prompts_*.jsonl"):
                 # Skip files before start_date if specified
                 if start_date:
-                    file_date = prompt_file.stem.split("_")[1]
-                    if file_date < start_date:
+                    parts = prompt_file.stem.split("_")
+                    if len(parts) >= 2:
+                        file_date = parts[1]
+                        if file_date < start_date:
+                            continue
+                    else:
+                        self.logger.warning(f"Skipping file with unexpected name format: {prompt_file.name}")
                         continue
 
                 with open(prompt_file, "r") as f:

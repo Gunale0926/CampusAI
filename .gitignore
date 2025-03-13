@@ -1,13 +1,68 @@
+# macOS
 .DS_Store
 .Spotlight-V100
 .Trashes
+
+# Python
 __pycache__/
-data/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+venv/
 .venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.conda/
+
+# IDEs
+.vscode/
 .idea/
+*.swp
+*.swo
+*~
+
+# Project specific
+data/
+*.log
+.env
+flagged/
 .gradio/
+
+# Tools temporary data
 tools/tmp_data
 tools/auto_cleaning_log.txt
 tools/sem_data.txt
 tools/rickys_sem_data.txt
 tools/old_sem_data.txt
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Temporary files
+*.tmp
+*.bak
+.cache/
